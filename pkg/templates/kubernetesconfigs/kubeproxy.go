@@ -19,7 +19,6 @@ package kubernetesconfigs
 import (
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	componentbasev1alpha1 "k8s.io/component-base/config/v1alpha1"
 	kubeproxyv1alpha1 "k8s.io/kube-proxy/config/v1alpha1"
@@ -27,10 +26,8 @@ import (
 
 func NewKubeProxyConfiguration(cluster *kubeoneapi.KubeOneCluster) (runtime.Object, error) {
 	kubeProxyConfig := &kubeproxyv1alpha1.KubeProxyConfiguration{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "KubeProxyConfiguration",
-			APIVersion: "kubeproxy.config.k8s.io/v1alpha1",
-		},
+		Kind:        "KubeProxyConfiguration",
+		APIVersion:  "kubeproxy.config.k8s.io/v1alpha1",
 		ClusterCIDR: cluster.ClusterNetwork.PodSubnet,
 		ClientConnection: componentbasev1alpha1.ClientConnectionConfiguration{
 			Kubeconfig: "/var/lib/kube-proxy/kubeconfig.conf",
@@ -38,19 +35,23 @@ func NewKubeProxyConfiguration(cluster *kubeoneapi.KubeOneCluster) (runtime.Obje
 	}
 
 	if kbPrx := cluster.ClusterNetwork.KubeProxy; kbPrx != nil {
+		ipvs := kbPrx.IPVS //nolint:staticcheck // ipvs is deprecated, but still supported
+
 		switch {
-		case kbPrx.IPVS != nil:
+		case ipvs != nil:
 			kubeProxyConfig.Mode = kubeproxyv1alpha1.ProxyMode("ipvs")
 			kubeProxyConfig.IPVS = kubeproxyv1alpha1.KubeProxyIPVSConfiguration{
-				StrictARP:     kbPrx.IPVS.StrictARP,
-				Scheduler:     kbPrx.IPVS.Scheduler,
-				ExcludeCIDRs:  kbPrx.IPVS.ExcludeCIDRs,
-				TCPTimeout:    kbPrx.IPVS.TCPTimeout,
-				TCPFinTimeout: kbPrx.IPVS.TCPFinTimeout,
-				UDPTimeout:    kbPrx.IPVS.UDPTimeout,
+				StrictARP:     ipvs.StrictARP,
+				Scheduler:     ipvs.Scheduler,
+				ExcludeCIDRs:  ipvs.ExcludeCIDRs,
+				TCPTimeout:    ipvs.TCPTimeout,
+				TCPFinTimeout: ipvs.TCPFinTimeout,
+				UDPTimeout:    ipvs.UDPTimeout,
 			}
 		case kbPrx.IPTables != nil:
 			kubeProxyConfig.Mode = kubeproxyv1alpha1.ProxyMode("iptables")
+		case kbPrx.NFTables != nil:
+			kubeProxyConfig.Mode = kubeproxyv1alpha1.ProxyMode("nftables")
 		}
 	}
 
@@ -61,7 +62,6 @@ func NewKubeProxyConfiguration(cluster *kubeoneapi.KubeOneCluster) (runtime.Obje
 		[]string{"detectLocal"},
 		[]string{"iptables", "localhostNodePorts"},
 		[]string{"logging"},
-		[]string{"nftables"},
 		[]string{"winkernel"},
 	)
 }
