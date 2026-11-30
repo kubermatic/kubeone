@@ -197,7 +197,7 @@ variable "ip_range" {
 }
 
 variable "base_network_cidr" {
-  default     = "10.100.0.0/16"
+  default     = "10.200.0.0/16"
   description = "base cidr, resulting cidr is randomly generated depending on provided subnet_mask"
   type        = string
 }

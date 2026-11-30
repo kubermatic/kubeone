@@ -1,6 +1,6 @@
 +++
 title = "v1beta2 API Reference"
-date = 2026-11-27T14:04:23+01:00
+date = 2026-11-30T18:02:19+02:00
 weight = 11
 +++
 ## v1beta2

@@ -2909,6 +2909,95 @@ func TestValidateHostConfig(t *testing.T) {
 			},
 			expectedError: false,
 		},
+		{
+			name: "private address outside of pod and service subnets",
+			hostConfig: []kubeoneapi.HostConfig{
+				{
+					PublicAddress:     "192.168.1.1",
+					PrivateAddress:    "10.200.0.5",
+					SSHPrivateKeyFile: "test",
+					SSHAgentSocket:    "test",
+					SSHUsername:       "root",
+				},
+			},
+			networkConfig: kubeoneapi.ClusterNetworkConfig{
+				PodSubnet:     "10.244.0.0/16",
+				ServiceSubnet: "10.96.0.0/12",
+			},
+			expectedError: false,
+		},
+		{
+			name: "private address overlaps with service subnet",
+			hostConfig: []kubeoneapi.HostConfig{
+				{
+					PublicAddress:     "192.168.1.1",
+					PrivateAddress:    "10.100.0.5",
+					SSHPrivateKeyFile: "test",
+					SSHAgentSocket:    "test",
+					SSHUsername:       "root",
+				},
+			},
+			networkConfig: kubeoneapi.ClusterNetworkConfig{
+				PodSubnet:     "10.244.0.0/16",
+				ServiceSubnet: "10.96.0.0/12",
+			},
+			expectedError: true,
+		},
+		{
+			name: "private address overlaps with pod subnet",
+			hostConfig: []kubeoneapi.HostConfig{
+				{
+					PublicAddress:     "192.168.1.1",
+					PrivateAddress:    "10.244.3.5",
+					SSHPrivateKeyFile: "test",
+					SSHAgentSocket:    "test",
+					SSHUsername:       "root",
+				},
+			},
+			networkConfig: kubeoneapi.ClusterNetworkConfig{
+				PodSubnet:     "10.244.0.0/16",
+				ServiceSubnet: "10.96.0.0/12",
+			},
+			expectedError: true,
+		},
+		{
+			name: "IPv6 address overlaps with IPv6 service subnet",
+			hostConfig: []kubeoneapi.HostConfig{
+				{
+					PublicAddress:     "192.168.1.1",
+					PrivateAddress:    "192.168.0.1",
+					IPv6Addresses:     []string{"fd00::5"},
+					SSHPrivateKeyFile: "test",
+					SSHAgentSocket:    "test",
+					SSHUsername:       "root",
+				},
+			},
+			networkConfig: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:          kubeoneapi.IPFamilyIPv4IPv6,
+				PodSubnet:         "10.244.0.0/16",
+				ServiceSubnet:     "10.96.0.0/12",
+				PodSubnetIPv6:     "fd01::/48",
+				ServiceSubnetIPv6: "fd00::/108",
+			},
+			expectedError: true,
+		},
+		{
+			name: "DNS private address is not checked against subnets",
+			hostConfig: []kubeoneapi.HostConfig{
+				{
+					PublicAddress:     "192.168.1.1",
+					PrivateAddress:    "cluster-test.private.local",
+					SSHPrivateKeyFile: "test",
+					SSHAgentSocket:    "test",
+					SSHUsername:       "root",
+				},
+			},
+			networkConfig: kubeoneapi.ClusterNetworkConfig{
+				PodSubnet:     "10.244.0.0/16",
+				ServiceSubnet: "10.96.0.0/12",
+			},
+			expectedError: false,
+		},
 	}
 
 	for _, tc := range tests {
