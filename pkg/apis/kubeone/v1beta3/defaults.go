@@ -269,7 +269,12 @@ func SetDefaults_ClusterNetwork(obj *KubeOneCluster) {
 		return
 	}
 
-	if kp := obj.ClusterNetwork.KubeProxy; kp.IPVS == nil && kp.IPTables == nil && kp.NFTables == nil {
+	kp := obj.ClusterNetwork.KubeProxy
+	switch {
+	case kp.IPVS != nil:
+	case kp.IPTables != nil:
+	case kp.NFTables != nil:
+	default:
 		kp.NFTables = &NFTables{}
 	}
 }
