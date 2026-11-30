@@ -1377,6 +1377,7 @@ func ValidateHostConfig(hosts []kubeoneapi.HostConfig, clusterNetwork kubeoneapi
 		if len(host.PrivateAddress) == 0 {
 			allErrs = append(allErrs, field.Required(hostFldPath.Child("privateAddress"), "no private IP/address givevn"))
 		}
+		allErrs = append(allErrs, validateHostAddressesNotInClusterSubnets(host, clusterNetwork, hostFldPath)...)
 		if len(host.SSHPrivateKeyFile) == 0 && len(host.SSHAgentSocket) == 0 {
 			allErrs = append(allErrs, field.Invalid(hostFldPath.Child("sshPrivateKeyFile"), host.SSHPrivateKeyFile, "neither SSH private key nor agent socket given, don't know how to authenticate"))
 			allErrs = append(allErrs, field.Invalid(hostFldPath.Child("sshAgentSocket"), host.SSHAgentSocket, "neither SSH private key nor agent socket given, don't know how to authenticate"))
@@ -1395,6 +1396,57 @@ func ValidateHostConfig(hosts []kubeoneapi.HostConfig, clusterNetwork kubeoneapi
 				allErrs = append(allErrs, field.Forbidden(hostFldPath.Child("taints"), fmt.Sprintf("%q taint is forbidden for clusters running Kubernetes 1.25+", "node-role.kubernetes.io/master")))
 			}
 		}
+	}
+
+	return allErrs
+}
+
+// validateHostAddressesNotInClusterSubnets ensures that host's private IP and IPv6 addresses don't
+// fall into the configured pod or service subnets. Such overlap breaks routing between nodes,
+// pods and services. Addresses that are not IPs (e.g. DNS names) and subnets that don't parse
+// (reported by validateCIDRs) are skipped.
+func validateHostAddressesNotInClusterSubnets(host kubeoneapi.HostConfig, clusterNetwork kubeoneapi.ClusterNetworkConfig, hostFldPath *field.Path) field.ErrorList {
+	allErrs := field.ErrorList{}
+
+	subnets := []struct {
+		name string
+		cidr string
+	}{
+		{name: "podSubnet", cidr: clusterNetwork.PodSubnet},
+		{name: "serviceSubnet", cidr: clusterNetwork.ServiceSubnet},
+		{name: "podSubnetIPv6", cidr: clusterNetwork.PodSubnetIPv6},
+		{name: "serviceSubnetIPv6", cidr: clusterNetwork.ServiceSubnetIPv6},
+	}
+
+	checkAddress := func(addr string, fldPath *field.Path) {
+		ip := netutils.ParseIPSloppy(addr)
+		if ip == nil {
+			return
+		}
+
+		for _, subnet := range subnets {
+			if subnet.cidr == "" {
+				continue
+			}
+
+			_, ipNet, err := netutils.ParseCIDRSloppy(subnet.cidr)
+			if err != nil {
+				continue
+			}
+
+			if ipNet.Contains(ip) {
+				allErrs = append(allErrs, field.Invalid(
+					fldPath,
+					addr,
+					fmt.Sprintf("address overlaps with .clusterNetwork.%s %q", subnet.name, subnet.cidr),
+				))
+			}
+		}
+	}
+
+	checkAddress(host.PrivateAddress, hostFldPath.Child("privateAddress"))
+	for i, addr := range host.IPv6Addresses {
+		checkAddress(addr, hostFldPath.Child("ipv6Addresses").Index(i))
 	}
 
 	return allErrs
