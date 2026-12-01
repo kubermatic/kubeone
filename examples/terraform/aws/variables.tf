@@ -176,6 +176,17 @@ variable "os" {
   type    = string
 }
 
+variable "ami_architecture" {
+  description = "CPU architecture used in AMI filtering, must match the architecture of the chosen instance types and the ami_filters image names"
+  default     = "x86_64"
+  type        = string
+
+  validation {
+    condition     = contains(["x86_64", "arm64"], var.ami_architecture)
+    error_message = "ami_architecture must be one of: x86_64, arm64."
+  }
+}
+
 variable "ami" {
   description = "AMI ID, use it to fixate control-plane AMI in order to avoid force-recreation it at later times"
   default     = ""
