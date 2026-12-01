@@ -105,6 +105,25 @@ var (
 				outputDir:  "/logs/artifacts/logs",
 			},
 		},
+		"aws_arm64": {
+			name:   "aws_arm64",
+			osName: "Ubuntu (ARM64)",
+			labels: map[string]string{
+				"preset-goproxy":         "true",
+				"preset-aws-e2e-kubeone": "true",
+			},
+			environ: map[string]string{
+				"PROVIDER": "aws",
+			},
+			terraform: terraformBin{
+				path:    "../../examples/terraform/aws",
+				varFile: "testdata/aws_small_arm64.tfvars",
+			},
+			protokol: protokolBin{
+				namespaces: []string{"kube-system"},
+				outputDir:  "/logs/artifacts/logs",
+			},
+		},
 		"aws_rhel": {
 			name:   "aws_rhel",
 			osName: "RHEL",
@@ -338,6 +357,26 @@ var (
 			},
 			terraform: terraformBin{
 				path: "../../examples/terraform/azure",
+			},
+			protokol: protokolBin{
+				namespaces: []string{"kube-system"},
+				outputDir:  "/logs/artifacts/logs",
+			},
+		},
+		"azure_arm64": {
+			name:   "azure_arm64",
+			osName: "Ubuntu (ARM64)",
+			labels: map[string]string{
+				"preset-goproxy": "true",
+				"preset-azure":   "true",
+			},
+			environ: map[string]string{
+				"PROVIDER":     "azure",
+				"TEST_TIMEOUT": "180m",
+			},
+			terraform: terraformBin{
+				path:    "../../examples/terraform/azure",
+				varFile: "testdata/azure_arm64.tfvars",
 			},
 			protokol: protokolBin{
 				namespaces: []string{"kube-system"},
@@ -712,6 +751,28 @@ var (
 				path: "../../../kubeone-stable/examples/terraform/hetzner",
 				vars: []string{
 					"disable_kubeapi_loadbalancer=true",
+				},
+			},
+			protokol: protokolBin{
+				namespaces: []string{"kube-system"},
+				outputDir:  "/logs/artifacts/logs",
+			},
+		},
+		"hetzner_arm64": {
+			name:   "hetzner_arm64",
+			osName: "Ubuntu (ARM64)",
+			labels: map[string]string{
+				"preset-goproxy": "true",
+				"preset-hetzner": "true",
+			},
+			environ: map[string]string{
+				"PROVIDER": "hetzner",
+			},
+			terraform: terraformBin{
+				path: "../../examples/terraform/hetzner",
+				vars: []string{
+					"control_plane_type=cax11",
+					"worker_type=cax11",
 				},
 			},
 			protokol: protokolBin{

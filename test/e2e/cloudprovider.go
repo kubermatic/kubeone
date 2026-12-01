@@ -136,7 +136,10 @@ func (c *cloudProviderTests) createStatefulSetWithStorage(t *testing.T) {
 					Containers: []corev1.Container{
 						{
 							Name:  "echoserver",
-							Image: "registry.k8s.io/echoserver:1.10",
+							Image: "registry.k8s.io/e2e-test-images/agnhost:2.67.0",
+							Args: []string{
+								"netexec",
+							},
 							Ports: []corev1.ContainerPort{
 								{
 									Name:          "web",
