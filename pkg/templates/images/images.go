@@ -87,7 +87,9 @@ const (
 
 	// CSI external snapshotter
 	CSISnapshotController
-	CSISnapshotWebhook
+	CSISnapshotProvisioner
+	CSISnapshotSnapshotter
+	CSISnapshotHostPath
 
 	// AWS EBS CSI
 	AwsEbsCSI
@@ -256,8 +258,10 @@ func optionalResources() map[Resource]map[string]string {
 			">=1.37.x": "registry.k8s.io/provider-aws/cloud-controller-manager:v1.37.0@sha256:af3cbf70e40471e334bacddb7f35bf7ade422bf2f23bc4b47513bea3f3ef1875",
 		},
 
-		CSISnapshotController: {"*": "registry.k8s.io/sig-storage/snapshot-controller:v8.7.0@sha256:8511f417d0072efcd937aedd7cc79a937d5066e64ee17beb6097301c92742f19"},
-		CSISnapshotWebhook:    {"*": "registry.k8s.io/sig-storage/snapshot-validation-webhook:v8.1.1@sha256:979842f9a6c23ae1b2ddd26603c27412dfc4d3c027d9cda1cb87a67b91ae9ac8"},
+		CSISnapshotController:  {"*": "registry.k8s.io/sig-storage/snapshot-controller:v8.7.0@sha256:8511f417d0072efcd937aedd7cc79a937d5066e64ee17beb6097301c92742f19"},
+		CSISnapshotProvisioner: {"*": "registry.k8s.io/sig-storage/csi-provisioner:v6.3.0@sha256:a4b0b1a37605b7b04a293e136edf7006ec1786a8eb3f4e5a945f81d667dcc371"},
+		CSISnapshotSnapshotter: {"*": "registry.k8s.io/sig-storage/csi-snapshotter:v8.6.0@sha256:42af0929bcd60a43499825c078a60ff0534e08af8fbeb283aa391be40feb9f3e"},
+		CSISnapshotHostPath:    {"*": "registry.k8s.io/sig-storage/hostpathplugin:v1.17.1@sha256:ec6ded2430d4c5c6251e8d3a6ca55c675d6bd1b1ee8c012eab13aaa81be9c967"},
 
 		// AWS EBS CSI driver
 		AwsEbsCSI:                    {"*": "public.ecr.aws/ebs-csi-driver/aws-ebs-csi-driver:v1.67.0@sha256:aa142ceb797c55396b12afd7f5890b59c791d739227f8c066aef1e1962b1b5f0"},

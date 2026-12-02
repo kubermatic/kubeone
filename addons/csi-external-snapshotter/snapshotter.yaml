@@ -3286,7 +3286,7 @@ spec:
           env:
             - name: ADDRESS
               value: /csi/csi.sock
-          image: registry.k8s.io/sig-storage/csi-provisioner:v6.3.0
+          image: '{{ .InternalImages.Get "CSISnapshotProvisioner" }}'
           imagePullPolicy: IfNotPresent
           name: csi-provisioner
           volumeMounts:
@@ -3299,7 +3299,7 @@ spec:
           env:
             - name: ADDRESS
               value: /csi/csi.sock
-          image: registry.k8s.io/sig-storage/csi-snapshotter:v8.6.0
+          image: '{{ .InternalImages.Get "CSISnapshotSnapshotter" }}'
           imagePullPolicy: IfNotPresent
           name: csi-snapshotter
           volumeMounts:
@@ -3317,7 +3317,7 @@ spec:
                 fieldRef:
                   apiVersion: v1
                   fieldPath: spec.nodeName
-          image: registry.k8s.io/sig-storage/hostpathplugin:v1.17.1
+          image: '{{ .InternalImages.Get "CSISnapshotHostPath" }}'
           imagePullPolicy: IfNotPresent
           name: hostpath
           securityContext:

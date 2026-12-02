@@ -20,3 +20,18 @@ patches:
             containers:
               - name: snapshot-controller
                 image: '{{ .InternalImages.Get "CSISnapshotController" }}'
+  - patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: csi-snapshotter
+      spec:
+        template:
+          spec:
+            containers:
+              - name: csi-provisioner
+                image: '{{ .InternalImages.Get "CSISnapshotProvisioner" }}'
+              - name: csi-snapshotter
+                image: '{{ .InternalImages.Get "CSISnapshotSnapshotter" }}'
+              - name: hostpath
+                image: '{{ .InternalImages.Get "CSISnapshotHostPath" }}'
