@@ -88,6 +88,23 @@ variable "control_plane_flavor" {
   type        = string
 }
 
+variable "control_plane_server_group_policy" {
+  description = <<-EOT
+    Nova server group policy for the control plane nodes: affinity, anti-affinity,
+    soft-affinity or soft-anti-affinity. Empty (default) disables the server group.
+    soft-anti-affinity is recommended: it spreads nodes across hypervisors when
+    possible, without failing when it isn't (requires Compute API 2.15+).
+    Changing this on an existing cluster recreates all control plane VMs!
+  EOT
+  default     = ""
+  type        = string
+
+  validation {
+    condition     = contains(["", "affinity", "anti-affinity", "soft-affinity", "soft-anti-affinity"], var.control_plane_server_group_policy)
+    error_message = "Must be one of: \"\" (disabled), affinity, anti-affinity, soft-affinity, soft-anti-affinity."
+  }
+}
+
 # Worker Node Variables
 variable "worker_os" {
   description = "OS to run on worker machines"

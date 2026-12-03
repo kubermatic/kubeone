@@ -14,6 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+resource "openstack_compute_servergroup_v2" "control_plane" {
+  count    = var.control_plane_server_group_policy != "" ? 1 : 0
+  name     = "${var.cluster_name}-control_plane"
+  policies = [var.control_plane_server_group_policy]
+}
+
 resource "openstack_networking_port_v2" "control_plane" {
   count = var.control_plane_vm_count
   name  = "${var.cluster_name}-control_plane-${count.index}"
@@ -40,6 +46,13 @@ resource "openstack_compute_instance_v2" "control_plane" {
   user_data = var.disable_auto_update ? templatefile("./userdata_flatcar_upgrades.json", {
     ssh_key = trimspace(file(pathexpand(var.ssh_public_key_file)))
   }) : null
+
+  dynamic "scheduler_hints" {
+    for_each = openstack_compute_servergroup_v2.control_plane
+    content {
+      group = scheduler_hints.value.id
+    }
+  }
 
   network {
     port = element(openstack_networking_port_v2.control_plane[*].id, count.index)
