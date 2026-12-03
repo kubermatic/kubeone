@@ -88,7 +88,7 @@ func (p *Provider) EnsureVM(s *state.State, nodeSet kubeoneapi.NodeSet, capimach
 		return err
 	}
 
-	s.Cluster.ControlPlane.Hosts = append(s.Cluster.ControlPlane.Hosts, cloudprovider.HostConfigsFromMachines(provMachines, []kubeoneapi.NodeSet{nodeSet})...)
+	s.Cluster.ControlPlane.Hosts = append(s.Cluster.ControlPlane.Hosts, hostConfigsFromMachines(provMachines, []clusterv1alpha1.Machine{capimachine}, []kubeoneapi.NodeSet{nodeSet})...)
 
 	// The VM is added to the load balancer right away, the leader has to be
 	// reachable through it when the cluster is initialized. Octavia proxies
@@ -112,9 +112,29 @@ func (p *Provider) LookupVMs(s *state.State) error {
 		return err
 	}
 
-	s.Cluster.ControlPlane.Hosts = append(s.Cluster.ControlPlane.Hosts, cloudprovider.HostConfigsFromMachines(provMachines, s.Cluster.ControlPlane.NodeSets)...)
+	s.Cluster.ControlPlane.Hosts = append(s.Cluster.ControlPlane.Hosts, hostConfigsFromMachines(provMachines, capimachines, s.Cluster.ControlPlane.NodeSets)...)
 
 	return nil
+}
+
+// hostConfigsFromMachines maps the given machines to hosts named after their
+// Nova instances.
+//
+// The machine-controller OpenStack driver reports only IP addresses, so
+// without this the hostname is detected over SSH with `hostname -f`. On clouds
+// with a non-empty Nova dhcp_domain (e.g. novalocal) that returns an FQDN, the
+// node is registered under it, and the OpenStack cloud controller manager,
+// which looks up nodes without a providerID by their exact instance name,
+// never initializes it.
+func hostConfigsFromMachines(machines []provisioner.Machine, capimachines []clusterv1alpha1.Machine, nodeSets []kubeoneapi.NodeSet) []kubeoneapi.HostConfig {
+	hosts := cloudprovider.HostConfigsFromMachines(machines, nodeSets)
+	for i := range hosts {
+		if i < len(capimachines) {
+			hosts[i].Hostname = capimachines[i].Spec.Name
+		}
+	}
+
+	return hosts
 }
 
 // EnsureLoadBalancer looks up the pre-existing load balancer, the control
