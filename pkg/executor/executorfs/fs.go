@@ -61,7 +61,9 @@ func (vfs *virtfs) Open(name string) (fs.File, error) {
 }
 
 func (vfs *virtfs) Glob(pattern string) ([]string, error) {
-	const cmdTpl = `sudo bash -c 'list=(%s); echo ${list[@]}'`
+	// dotglob makes "*" also match hidden files (e.g. /etc/cni/net.d/.kubernetes-cni-keep),
+	// without ever matching "." or "..".
+	const cmdTpl = `sudo bash -c 'shopt -s dotglob; list=(%s); echo ${list[@]}'`
 
 	var (
 		stdout, stderr strings.Builder
