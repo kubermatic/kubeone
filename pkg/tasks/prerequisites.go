@@ -48,6 +48,12 @@ func kubeadmPreflightChecks(s *state.State) error {
 
 	return s.RunTaskOnControlPlane(
 		func(ctx *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
+			if host := ctx.LiveCluster.Host(node.ID); host != nil && host.Initialized() {
+				ctx.Logger.Info("	node already initialized, skipping preflight checks")
+
+				return nil
+			}
+
 			ctx.Logger.Info("	preflight...")
 			_, _, err := ctx.Runner.Run(heredoc.Docf(`
 				sudo kubeadm init phase preflight \
@@ -55,7 +61,7 @@ func kubeadmPreflightChecks(s *state.State) error {
 					--config={{ .WORK_DIR }}/cfg/control_plane_full_{{ .NODE_ID }}.yaml
 			`), runner.TemplateVariables{
 				"NODE_ID":  node.ID,
-				"WORK_DIR": s.WorkDir,
+				"WORK_DIR": ctx.WorkDir,
 			})
 
 			return fail.SSH(err, "kubeadm preflight check")
@@ -185,31 +191,30 @@ func disableNMCloudSetup(s *state.State, node *kubeoneapi.HostConfig, _ executor
 		return nil
 	}
 
-	allHosts := s.LiveCluster.ControlPlane
-	allHosts = append(allHosts, s.LiveCluster.StaticWorkers...)
-	for _, host := range allHosts {
-		if node.ID == host.Config.ID && !host.Initialized() {
-			cmd, err := scripts.DisableNMCloudSetup()
-			if err != nil {
-				return err
-			}
+	host := s.LiveCluster.Host(node.ID)
+	if host == nil || host.Initialized() {
+		return nil
+	}
 
-			s.Logger.Infoln("Disable nm-cloud-setup... the node will be rebooted...")
-			// Intentionally ignore error because restarting machines causes
-			// the connection to error
-			_, _, _ = s.Runner.RunRaw(cmd)
+	cmd, err := scripts.DisableNMCloudSetup()
+	if err != nil {
+		return err
+	}
 
-			timeout := 1 * time.Minute
-			s.Logger.Infof("Waiting for %s before proceeding to give machines time to boot up...", timeout)
-			time.Sleep(timeout)
+	s.Logger.Infoln("Disable nm-cloud-setup... the node will be rebooted...")
+	// Intentionally ignore error because restarting machines causes
+	// the connection to error
+	_, _, _ = s.Runner.RunRaw(cmd) //nolint:dogsled // reboot drops the connection
 
-			// NB: In some cases, KubeOne might not be able to re-use SSH connections
-			// after rebooting nodes. Because of that, we close all connections here,
-			// and then KubeOne will automatically reinitialize them on the next task.
-			if s.Runner != nil && s.Runner.Executor != nil {
-				s.Runner.Executor.Close()
-			}
-		}
+	timeout := 1 * time.Minute
+	s.Logger.Infof("Waiting for %s before proceeding to give machines time to boot up...", timeout)
+	time.Sleep(timeout)
+
+	// NB: In some cases, KubeOne might not be able to re-use SSH connections
+	// after rebooting nodes. Because of that, we close all connections here,
+	// and then KubeOne will automatically reinitialize them on the next task.
+	if s.Runner != nil && s.Runner.Executor != nil {
+		s.Runner.Executor.Close()
 	}
 
 	return nil
