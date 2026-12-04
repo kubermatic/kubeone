@@ -173,6 +173,28 @@ func (c *Cluster) IsProvisioned() bool {
 	return false
 }
 
+// Host returns the probed control-plane or static worker host with the given
+// ID, or nil if there is no such host.
+func (c *Cluster) Host(id int) *Host {
+	if c == nil {
+		return nil
+	}
+
+	for i := range c.ControlPlane {
+		if c.ControlPlane[i].Config != nil && c.ControlPlane[i].Config.ID == id {
+			return &c.ControlPlane[i]
+		}
+	}
+
+	for i := range c.StaticWorkers {
+		if c.StaticWorkers[i].Config != nil && c.StaticWorkers[i].Config.ID == id {
+			return &c.StaticWorkers[i]
+		}
+	}
+
+	return nil
+}
+
 // Healthy checks the cluster overall healthiness
 func (c *Cluster) Healthy() bool {
 	for i := range c.ControlPlane {
