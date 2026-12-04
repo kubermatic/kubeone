@@ -222,7 +222,7 @@ func initBackup(backupPath string) error {
 	// of the installer fails; for this reason it's okay to find an
 	// existing, zero byte backup)
 	fi, err := os.Stat(backupPath)
-	if err != nil && fi != nil && fi.Size() > 0 {
+	if err == nil && fi.Size() > 0 {
 		return fail.RuntimeError{
 			Op:  fmt.Sprintf("checking backup file %s existence", backupPath),
 			Err: errors.New("refusing to overwrite"),
