@@ -99,8 +99,8 @@ variable "bastion_host_key" {
 
 variable "bastion_private_key_file" {
   description = "SSH private key file used to access bastion"
-  default = ""
-  type = string
+  default     = ""
+  type        = string
 }
 
 variable "control_plane_labels" {
@@ -132,6 +132,23 @@ variable "vpc_id" {
   default     = "default"
   description = "VPC to use ('default' for default VPC)"
   type        = string
+}
+
+variable "ip_family" {
+  default     = "IPv4"
+  description = <<EOF
+IP family of the cluster machines. Valid values:
+  * IPv4 - IPv4-only subnets, classic ELB in front of kube-apiserver
+  * IPv6 - IPv6-only subnets for control plane and worker machines, dual-stack Network Load Balancer in front of
+           kube-apiserver, dual-stack edge subnets for the bastion, the load balancer and a NAT64 gateway. Requires
+           clusterNetwork.ipFamily set to IPv6 in the KubeOne manifest and Nitro-based instance types.
+EOF
+  type        = string
+
+  validation {
+    condition     = contains(["IPv4", "IPv6"], var.ip_family)
+    error_message = "ip_family must be one of: IPv4, IPv6."
+  }
 }
 
 variable "control_plane_type" {

@@ -26,3 +26,34 @@ When using managed control plane:
 - `aws_instance.control_plane` and `aws_elb.control_plane` become unnecessary
   and can be removed from `main.tf`; KubeOne creates its own Network Load
   Balancer instead.
+
+## IPv6-only Clusters
+
+Set `ip_family = "IPv6"` to provision machines in IPv6-only subnets. In this
+mode the configs:
+
+- request an Amazon-provided IPv6 CIDR block for the default VPC (a custom
+  VPC set via `vpc_id` must already have one associated),
+- create IPv6-only subnets (`ipv6_native`, DNS64, resource-name hostnames) for
+  the control plane, static and dynamic workers,
+- create dual-stack "edge" subnets for the bastion (which keeps a public IPv4
+  address), the kube-apiserver load balancer and a NAT gateway,
+- route `64:ff9b::/96` to the NAT gateway (NAT64), so that machines can reach
+  IPv4-only endpoints such as GitHub or the AWS API,
+- replace the classic ELB (IPv4-only) with a dual-stack Network Load Balancer
+  with IPv6 targets,
+- enable the IPv6 instance metadata endpoint on the control plane and static
+  worker instances.
+
+The KubeOne manifest has to use the IPv6 IP family as well, along with a CNI
+that supports it:
+
+```yaml
+apiVersion: kubeone.k8c.io/v1beta2
+kind: KubeOneCluster
+clusterNetwork:
+  ipFamily: IPv6
+```
+
+Instance types must be Nitro-based. Changing `ip_family` of an existing
+cluster recreates the subnets and is not supported.
