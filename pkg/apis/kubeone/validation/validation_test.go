@@ -1606,7 +1606,7 @@ func TestValidateClusterNetworkConfig(t *testing.T) {
 			expectedError: true,
 		},
 		{
-			name: "valid ipv6 config (currently forbidden)",
+			name: "valid ipv6 config (none)",
 			clusterNetworkConfig: kubeoneapi.ClusterNetworkConfig{
 				IPFamily:             kubeoneapi.IPFamilyIPv6,
 				PodSubnetIPv6:        "fd01::/48",
@@ -1615,6 +1615,58 @@ func TestValidateClusterNetworkConfig(t *testing.T) {
 			},
 			provider: kubeoneapi.CloudProviderSpec{
 				None: &kubeoneapi.NoneSpec{},
+			},
+			expectedError: false,
+		},
+		{
+			name: "valid ipv6 config (aws)",
+			clusterNetworkConfig: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:             kubeoneapi.IPFamilyIPv6,
+				PodSubnetIPv6:        "fd01::/48",
+				ServiceSubnetIPv6:    "fd02::/120",
+				NodeCIDRMaskSizeIPv6: new(64),
+			},
+			provider: kubeoneapi.CloudProviderSpec{
+				AWS: &kubeoneapi.AWSSpec{},
+			},
+			expectedError: false,
+		},
+		{
+			name: "valid ipv6 config (kubevirt)",
+			clusterNetworkConfig: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:             kubeoneapi.IPFamilyIPv6,
+				PodSubnetIPv6:        "fd01::/48",
+				ServiceSubnetIPv6:    "fd02::/120",
+				NodeCIDRMaskSizeIPv6: new(64),
+			},
+			provider: kubeoneapi.CloudProviderSpec{
+				Kubevirt: &kubeoneapi.KubevirtSpec{},
+			},
+			expectedError: false,
+		},
+		{
+			name: "valid ipv6 config (azure) (forbidden)",
+			clusterNetworkConfig: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:             kubeoneapi.IPFamilyIPv6,
+				PodSubnetIPv6:        "fd01::/48",
+				ServiceSubnetIPv6:    "fd02::/120",
+				NodeCIDRMaskSizeIPv6: new(64),
+			},
+			provider: kubeoneapi.CloudProviderSpec{
+				Azure: &kubeoneapi.AzureSpec{},
+			},
+			expectedError: true,
+		},
+		{
+			name: "valid ipv6 config (openstack) (forbidden)",
+			clusterNetworkConfig: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:             kubeoneapi.IPFamilyIPv6,
+				PodSubnetIPv6:        "fd01::/48",
+				ServiceSubnetIPv6:    "fd02::/120",
+				NodeCIDRMaskSizeIPv6: new(64),
+			},
+			provider: kubeoneapi.CloudProviderSpec{
+				Openstack: &kubeoneapi.OpenstackSpec{},
 			},
 			expectedError: true,
 		},
@@ -2090,7 +2142,25 @@ func TestValidateDynamicWorkerConfig(t *testing.T) {
 			provider: kubeoneapi.CloudProviderSpec{
 				AWS: &kubeoneapi.AWSSpec{},
 			},
-			expectedError: true,
+			expectedError: false,
+		},
+		{
+			name: "ipv6 family (kubevirt)",
+			dynamicWorkerConfig: []kubeoneapi.DynamicWorkerConfig{
+				{
+					Name:     "test-1",
+					Replicas: new(3),
+					Config: kubeoneapi.ProviderSpec{
+						Network: &kubeoneapi.ProviderStaticNetworkConfig{
+							IPFamily: kubeoneapi.IPFamilyIPv6,
+						},
+					},
+				},
+			},
+			provider: kubeoneapi.CloudProviderSpec{
+				Kubevirt: &kubeoneapi.KubevirtSpec{},
+			},
+			expectedError: false,
 		},
 		{
 			name: "ipv6 family (azure)",

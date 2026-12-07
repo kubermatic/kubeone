@@ -61,6 +61,8 @@ var (
 	maxVersionConstraint = semverutil.MustParseConstraint(fmt.Sprintf("<= %s", MaximumSupportedVersion))
 	// dualstackProviders defines the cloud providers that support dualstack networking.
 	dualstackProviders = []string{"aws", "openstack", "vsphere", "none"}
+	// ipv6Providers defines the cloud providers that support IPv6-only (single stack) networking.
+	ipv6Providers = []string{"aws", "kubevirt", "none"}
 	// journaldSizeRegex matches sizes accepted by journald, e.g. 500M or 5G.
 	journaldSizeRegex = regexp.MustCompile(`^[0-9]+[KMGTPE]?$`)
 )
@@ -907,8 +909,12 @@ func validateIPFamily(ipFamily kubeoneapi.IPFamily, prov kubeoneapi.CloudProvide
 	allErrs := field.ErrorList{}
 
 	switch ipFamily {
-	case kubeoneapi.IPFamilyIPv6, kubeoneapi.IPFamilyIPv6IPv4:
-		allErrs = append(allErrs, field.Forbidden(fldPath, "ipv6 and ipv6+ipv4 ip families are currently not supported"))
+	case kubeoneapi.IPFamilyIPv6:
+		if !slices.Contains(ipv6Providers, prov.CloudProviderName()) {
+			allErrs = append(allErrs, field.Forbidden(fldPath, fmt.Sprintf("ipv6 is currently supported only on: %v", ipv6Providers)))
+		}
+	case kubeoneapi.IPFamilyIPv6IPv4:
+		allErrs = append(allErrs, field.Forbidden(fldPath, "ipv6+ipv4 ip family is currently not supported"))
 	case kubeoneapi.IPFamilyIPv4IPv6:
 		if !slices.Contains(dualstackProviders, prov.CloudProviderName()) {
 			allErrs = append(allErrs, field.Forbidden(fldPath, fmt.Sprintf("dualstack is currently supported only on: %v", dualstackProviders)))

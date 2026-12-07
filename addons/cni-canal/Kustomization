@@ -39,6 +39,8 @@ patches:
                 env:
                   - name: FELIX_IPV6SUPPORT
                     $patch: delete
+                  - name: IP
+                    $patch: delete
 
   - patch: |-
       apiVersion: apps/v1
@@ -66,6 +68,12 @@ patches:
                       configMapKeyRef:
                         name: canal-config
                         key: FELIX_IPV6SUPPORT
+                        optional: true
+                  - name: IP
+                    valueFrom:
+                      configMapKeyRef:
+                        name: canal-config
+                        key: IP
                         optional: true
                   - name: IP6
                     valueFrom:

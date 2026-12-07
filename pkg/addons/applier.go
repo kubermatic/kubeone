@@ -197,7 +197,7 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 			pauseImage: s.PauseImage,
 			resolver:   s.Images.Get,
 		},
-		Resources: resources.All(s.Cluster.ClusterNetwork.NthServiceSubnetIP(10), resources.ClusterDNS(s.Cluster)),
+		Resources: resources.All(s.Cluster),
 		Params:    map[string]string{},
 	}
 

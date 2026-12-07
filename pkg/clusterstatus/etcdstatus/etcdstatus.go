@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 
@@ -34,7 +35,7 @@ import (
 )
 
 const (
-	healthEndpointFmt = "https://%s:2379/health"
+	healthEndpointFmt = "https://%s/health"
 )
 
 // Report describes status of the etcd cluster
@@ -76,7 +77,7 @@ func Get(s *state.State, node kubeoneapi.HostConfig, etcdRing *clientv3.MemberLi
 	}
 
 	// Check etcd member health
-	health, err := memberHealth(s.Context, roundTripper, node.PrivateAddress)
+	health, err := memberHealth(s.Context, roundTripper, s.Cluster.ClusterNetwork.HostInternalAddress(node))
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +99,7 @@ func Get(s *state.State, node kubeoneapi.HostConfig, etcdRing *clientv3.MemberLi
 
 // memberHealth returns health for a requested etcd member
 func memberHealth(ctx context.Context, t http.RoundTripper, nodeAddress string) (bool, error) {
-	endpoint := fmt.Sprintf(healthEndpointFmt, nodeAddress)
+	endpoint := fmt.Sprintf(healthEndpointFmt, net.JoinHostPort(nodeAddress, "2379"))
 
 	request, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	if err != nil {
