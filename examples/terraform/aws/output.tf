@@ -24,7 +24,7 @@ output "kubeone_api" {
 }
 
 output "ssh_commands" {
-  value = formatlist("ssh -J ${local.bastion_user}@${aws_instance.bastion.public_ip} ${local.ssh_username}@%s", aws_instance.control_plane.*.private_ip)
+  value = formatlist("ssh -J ${local.bastion_user}@${aws_instance.bastion.public_ip} ${local.ssh_username}@%s", local.control_plane_addresses)
 }
 
 output "kubeone_hosts" {
@@ -32,22 +32,23 @@ output "kubeone_hosts" {
 
   value = {
     control_plane = {
-      cluster_name             = var.cluster_name
-      cloud_provider           = "aws"
-      private_address          = aws_instance.control_plane.*.private_ip
-      hostnames                = aws_instance.control_plane.*.private_dns
-      operating_system         = var.os
-      ssh_agent_socket         = var.ssh_agent_socket
-      ssh_port                 = var.ssh_port
-      ssh_private_key_file     = var.ssh_private_key_file
-      ssh_user                 = local.ssh_username
-      ssh_hosts_keys           = var.ssh_hosts_keys
-      bastion                  = aws_instance.bastion.public_ip
-      bastion_port             = var.bastion_port
-      bastion_user             = local.bastion_user
-      bastion_host_key         = var.bastion_host_key
+      cluster_name         = var.cluster_name
+      cloud_provider       = "aws"
+      private_address      = local.control_plane_addresses
+      ipv6_addresses       = local.ipv6_only ? aws_instance.control_plane.*.ipv6_addresses : null
+      hostnames            = aws_instance.control_plane.*.private_dns
+      operating_system     = var.os
+      ssh_agent_socket     = var.ssh_agent_socket
+      ssh_port             = var.ssh_port
+      ssh_private_key_file = var.ssh_private_key_file
+      ssh_user             = local.ssh_username
+      ssh_hosts_keys       = var.ssh_hosts_keys
+      bastion              = aws_instance.bastion.public_ip
+      bastion_port         = var.bastion_port
+      bastion_user         = local.bastion_user
+      bastion_host_key     = var.bastion_host_key
       # bastion_private_key_file = var.bastion_private_key_file
-      labels                   = var.control_plane_labels
+      labels = var.control_plane_labels
       # uncomment to following to set those kubelet parameters. More into at:
       # https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/
       # kubelet            = {
@@ -69,7 +70,8 @@ output "kubeone_static_workers" {
 
   value = {
     workers1 = {
-      private_address      = aws_instance.static_workers1.*.private_ip
+      private_address      = local.static_workers_addresses
+      ipv6_addresses       = local.ipv6_only ? aws_instance.static_workers1.*.ipv6_addresses : null
       hostnames            = aws_instance.static_workers1.*.private_dns
       operating_system     = var.os
       ssh_agent_socket     = var.ssh_agent_socket
@@ -135,7 +137,7 @@ output "kubeone_workers" {
           vpcId            = data.aws_vpc.selected.id
           subnetId         = local.subnets[local.zoneA]
           instanceType     = var.worker_type
-          assignPublicIP   = true
+          assignPublicIP   = !local.ipv6_only # IPv6-only subnets can't have public IPv4 addresses
           diskSize         = var.worker_volume_size
           diskType         = "gp2"
           ## Only applicable if diskType = io1
@@ -150,6 +152,9 @@ output "kubeone_workers" {
             "${var.cluster_name}-workers" = ""
           }
         }
+        network = local.ipv6_only ? {
+          ipFamily = var.ip_family
+        } : null
       }
     }
 
@@ -199,7 +204,7 @@ output "kubeone_workers" {
           vpcId            = data.aws_vpc.selected.id
           subnetId         = local.subnets[local.zoneB]
           instanceType     = var.worker_type
-          assignPublicIP   = true
+          assignPublicIP   = !local.ipv6_only # IPv6-only subnets can't have public IPv4 addresses
           diskSize         = var.worker_volume_size
           diskType         = "gp2"
           ## Only applicable if diskType = io1
@@ -214,6 +219,9 @@ output "kubeone_workers" {
             "${var.cluster_name}-workers" = ""
           }
         }
+        network = local.ipv6_only ? {
+          ipFamily = var.ip_family
+        } : null
       }
     }
 
@@ -263,7 +271,7 @@ output "kubeone_workers" {
           vpcId            = data.aws_vpc.selected.id
           subnetId         = local.subnets[local.zoneC]
           instanceType     = var.worker_type
-          assignPublicIP   = true
+          assignPublicIP   = !local.ipv6_only # IPv6-only subnets can't have public IPv4 addresses
           diskSize         = var.worker_volume_size
           diskType         = "gp2"
           ## Only applicable if diskType = io1
@@ -278,6 +286,9 @@ output "kubeone_workers" {
             "${var.cluster_name}-workers" = ""
           }
         }
+        network = local.ipv6_only ? {
+          ipFamily = var.ip_family
+        } : null
       }
     }
   }
