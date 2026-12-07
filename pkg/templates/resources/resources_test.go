@@ -79,6 +79,36 @@ func TestClusterDNSIPs(t *testing.T) {
 			expected: []string{"fd02::a"},
 		},
 		{
+			name: "IPv6-only with nodeLocalDNS enabled",
+			network: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:          kubeoneapi.IPFamilyIPv6,
+				ServiceSubnetIPv6: "fd02::/120",
+				CNI:               &kubeoneapi.CNI{},
+			},
+			nodeLocalDNS: true,
+			expected:     []string{NodeLocalDNSVirtualIPv6},
+		},
+		{
+			name: "IPv6-only with cilium local redirect policy enabled",
+			network: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:          kubeoneapi.IPFamilyIPv6,
+				ServiceSubnetIPv6: "fd02::/120",
+				CNI:               &kubeoneapi.CNI{Cilium: &kubeoneapi.CiliumSpec{EnableLocalRedirectPolicy: true}},
+			},
+			expected: []string{NodeLocalDNSVirtualIPv6, "fd02::a"},
+		},
+		{
+			name: "dual-stack IPv4 primary with nodeLocalDNS enabled",
+			network: kubeoneapi.ClusterNetworkConfig{
+				IPFamily:          kubeoneapi.IPFamilyIPv4IPv6,
+				ServiceSubnet:     "10.96.0.0/12",
+				ServiceSubnetIPv6: "fd02::/120",
+				CNI:               &kubeoneapi.CNI{},
+			},
+			nodeLocalDNS: true,
+			expected:     []string{NodeLocalDNSVirtualIP},
+		},
+		{
 			name: "dual-stack IPv4 primary",
 			network: kubeoneapi.ClusterNetworkConfig{
 				IPFamily:          kubeoneapi.IPFamilyIPv4IPv6,
@@ -113,6 +143,57 @@ func TestClusterDNSIPs(t *testing.T) {
 
 			if got := ClusterDNSIPs(cluster); !slices.Equal(got, tc.expected) {
 				t.Fatalf("expected %v, got %v", tc.expected, got)
+			}
+		})
+	}
+}
+
+func TestAllNodeLocalDNS(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name              string
+		network           kubeoneapi.ClusterNetworkConfig
+		wantVirtualIP     string
+		wantHealthAddress string
+		wantCiliumIPs     string
+	}{
+		{
+			name:              "IPv4",
+			network:           kubeoneapi.ClusterNetworkConfig{IPFamily: kubeoneapi.IPFamilyIPv4, ServiceSubnet: "10.96.0.0/12"},
+			wantVirtualIP:     NodeLocalDNSVirtualIP,
+			wantHealthAddress: "169.254.20.10:8080",
+			wantCiliumIPs:     "169.254.20.10,10.96.0.10",
+		},
+		{
+			name:              "IPv6-only",
+			network:           kubeoneapi.ClusterNetworkConfig{IPFamily: kubeoneapi.IPFamilyIPv6, ServiceSubnetIPv6: "fd02::/120"},
+			wantVirtualIP:     NodeLocalDNSVirtualIPv6,
+			wantHealthAddress: "[fd00:169:254:20::10]:8080",
+			wantCiliumIPs:     "fd00:169:254:20::10,fd02::a",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := All(&kubeoneapi.KubeOneCluster{
+				ClusterNetwork: tc.network,
+				Features:       kubeoneapi.Features{NodeLocalDNS: &kubeoneapi.NodeLocalDNS{Deploy: true}},
+			})
+
+			if got["NodeLocalDNSVirtualIP"] != tc.wantVirtualIP {
+				t.Errorf("NodeLocalDNSVirtualIP = %q, want %q", got["NodeLocalDNSVirtualIP"], tc.wantVirtualIP)
+			}
+			if got["NodeLocalDNSHealthAddress"] != tc.wantHealthAddress {
+				t.Errorf("NodeLocalDNSHealthAddress = %q, want %q", got["NodeLocalDNSHealthAddress"], tc.wantHealthAddress)
+			}
+			if got["CiliumNodeLocalDNSVirtualIP"] != tc.wantCiliumIPs {
+				t.Errorf("CiliumNodeLocalDNSVirtualIP = %q, want %q", got["CiliumNodeLocalDNSVirtualIP"], tc.wantCiliumIPs)
+			}
+			if got["ClusterDNS"] != tc.wantVirtualIP {
+				t.Errorf("ClusterDNS = %q, want %q", got["ClusterDNS"], tc.wantVirtualIP)
 			}
 		})
 	}

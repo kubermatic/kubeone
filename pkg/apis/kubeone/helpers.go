@@ -459,6 +459,17 @@ func (c IPFamily) IsIPv6Primary() bool {
 	return c == IPFamilyIPv6 || c == IPFamilyIPv6IPv4
 }
 
+// HostInternalAddress returns the address that the host's control-plane
+// components (kube-apiserver, etcd) and kubelet use: the first IPv6 address for
+// IPv6-only and IPv6-primary clusters, and the private address otherwise.
+func (c ClusterNetworkConfig) HostInternalAddress(host HostConfig) string {
+	if c.IPFamily.IsIPv6Primary() && len(host.IPv6Addresses) > 0 {
+		return host.IPv6Addresses[0]
+	}
+
+	return host.PrivateAddress
+}
+
 func (v VersionConfig) KubernetesMajorMinorVersion() string {
 	// Validation passed at this point so we know that version is valid
 	kubeSemVer := semver.MustParse(v.Kubernetes)

@@ -23,7 +23,7 @@ data:
                 force_tcp
         }
         prometheus :9253
-        health __PILLAR__LOCAL__DNS__:8080
+        health {{ .Resources.NodeLocalDNSHealthAddress }}
         }
     in-addr.arpa:53 {
         errors

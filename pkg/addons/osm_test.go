@@ -117,7 +117,7 @@ func TestOperatingSystemManagerClusterDNS(t *testing.T) {
 							return "quay.io/kubermatic/operating-system-manager:test"
 						},
 					},
-					Resources: resources.All(cluster.ClusterNetwork.NthServiceSubnetIP(10), resources.ClusterDNS(cluster)),
+					Resources: resources.All(cluster),
 				},
 			}
 
