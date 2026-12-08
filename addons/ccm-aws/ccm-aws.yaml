@@ -208,7 +208,9 @@ spec:
             - --cloud-config=/etc/kubernetes/cloud/cloud-config
             - --v=2
             - --concurrent-service-syncs={{ default 1 .Params.CCM_CONCURRENT_SERVICE_SYNCS }}
-          env: []
+          env:
+            - name: AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE
+              value: '{{ if .Config.ClusterNetwork.HasIPv4 }}IPv4{{ else }}IPv6{{ end }}'
           image: '{{ .InternalImages.Get "AwsCCM" }}'
           name: aws-cloud-controller-manager
           resources:
