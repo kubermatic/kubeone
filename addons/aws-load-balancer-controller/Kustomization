@@ -1,0 +1,90 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmCharts:
+- name: aws-load-balancer-controller
+  repo: https://aws.github.io/eks-charts
+  version: 1.17.1
+  releaseName: aws-load-balancer-controller
+  namespace: kube-system
+  includeCRDs: true
+  valuesFile: generated-values
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: aws-load-balancer-controller
+        namespace: kube-system
+      spec:
+        template:
+          spec:
+            containers:
+              - name: aws-load-balancer-controller
+                image: '{{ .InternalImages.Get "AwsLoadBalancerController" }}'
+
+  # the service mutator only acts on LoadBalancer Services, don't block creating other Services while the controller
+  # is not running yet
+  - patch: |-
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: MutatingWebhookConfiguration
+      metadata:
+        name: aws-load-balancer-webhook
+      webhooks:
+        - name: mservice.elbv2.k8s.aws
+          matchConditions:
+            - name: loadbalancer-services-only
+              expression: object.spec.type == 'LoadBalancer'
+
+  - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: aws-load-balancer-tls
+        namespace: kube-system
+      data:
+        ca.crt: '{{ .Certificates.KubernetesCA | b64enc }}'
+        tls.crt: '{{ .Certificates.AwsLoadBalancerControllerWebhookCert | b64enc }}'
+        tls.key: '{{ .Certificates.AwsLoadBalancerControllerWebhookKey | b64enc }}'
+
+  - patch: |-
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: MutatingWebhookConfiguration
+      metadata:
+        name: aws-load-balancer-webhook
+      webhooks:
+        - name: mservice.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: mpod.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: quicid.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: alb-target-control.namespace.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: alb-target-control.object.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: mtargetgroupbinding.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+
+  - patch: |-
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingWebhookConfiguration
+      metadata:
+        name: aws-load-balancer-webhook
+      webhooks:
+        - name: vingressclassparams.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: vtargetgroupbinding.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'
+        - name: vingress.elbv2.k8s.aws
+          clientConfig:
+            caBundle: '{{ .Certificates.KubernetesCA | b64enc }}'

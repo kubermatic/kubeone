@@ -191,7 +191,7 @@ func (scenario *scenarioUpgrade) test(ctx context.Context, t *testing.T) {
 	waitMachinesHasNodes(t, k1, client)
 	waitKubeOneNodesReady(ctx, t, k1)
 
-	cpTests := newCloudProviderTests(client, scenario.infra.Provider())
+	cpTests := newCloudProviderTests(client, scenario.infra)
 	cpTests.runWithCleanup(t)
 
 	// sonobuoyRun(t, k1, sonobuoyConformanceLite, proxyURL)

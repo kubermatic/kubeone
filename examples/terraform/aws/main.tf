@@ -190,6 +190,8 @@ resource "aws_subnet" "edge" {
     "Name"                   = "${var.cluster_name}-edge-${data.aws_availability_zones.available.names[count.index]}",
     "Cluster"                = var.cluster_name,
     (local.kube_cluster_tag) = "shared",
+    # subnet discovery of the AWS Load Balancer Controller for internet-facing load balancers
+    "kubernetes.io/role/elb" = "1",
   })
 }
 
@@ -519,6 +521,10 @@ resource "aws_instance" "control_plane" {
     http_protocol_ipv6          = local.ipv6_only ? "enabled" : null
   }
 
+  # NLB target groups with IPv6 targets accept instances (registered by the AWS Load Balancer Controller) only if they
+  # have a primary IPv6 address
+  enable_primary_ipv6 = local.ipv6_only ? true : null
+
   user_data = var.disable_auto_update ? file("./userdata_flatcar_upgrades.json") : null
 
   tags = tomap({
@@ -548,6 +554,10 @@ resource "aws_instance" "static_workers1" {
     http_put_response_hop_limit = var.static_workers_http_put_max_hops
     http_protocol_ipv6          = local.ipv6_only ? "enabled" : null
   }
+
+  # NLB target groups with IPv6 targets accept instances (registered by the AWS Load Balancer Controller) only if they
+  # have a primary IPv6 address
+  enable_primary_ipv6 = local.ipv6_only ? true : null
 
   user_data = var.disable_auto_update ? file("./userdata_flatcar_upgrades.json") : null
 

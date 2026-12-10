@@ -43,6 +43,7 @@ const (
 // binary. Those addons are skipped when applying a user-provided addon with the same name.
 var embeddedAddons = map[string]string{
 	resources.AddonCCMAws:                 "",
+	resources.AddonAwsLoadBalancerCtrl:    "",
 	resources.AddonCCMAzure:               "",
 	resources.AddonCCMDigitalOcean:        "",
 	resources.AddonCCMHetzner:             "",
@@ -615,6 +616,16 @@ func ensureCCMAddons(s *state.State, addonsToDeploy []addonAction) []addonAction
 				name: resources.AddonCCMAws,
 			},
 		)
+
+		// the AWS CCM provisions only IPv4 load balancers with IPv4 targets, which can't work with IPv6-only nodes
+		if s.Cluster.ClusterNetwork.IPFamily == kubeoneapi.IPFamilyIPv6 {
+			addonsToDeploy = append(
+				addonsToDeploy,
+				addonAction{
+					name: resources.AddonAwsLoadBalancerCtrl,
+				},
+			)
+		}
 	case s.Cluster.CloudProvider.Azure != nil:
 		addonsToDeploy = append(
 			addonsToDeploy,
