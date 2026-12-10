@@ -106,6 +106,7 @@ func NewConfig(s *state.State, host kubeoneapi.HostConfig) (*Config, error) {
 		APIVersion:                  "kubeadm.k8s.io/v1beta4",
 		Kind:                        "ClusterConfiguration",
 		ClusterName:                 cluster.Name,
+		EncryptionAlgorithm:         kubeadmv1beta4.EncryptionAlgorithmECDSAP384,
 		CertificateValidityPeriod:   cluster.CertificateAuthority.CertificateValidityPeriod,
 		CACertificateValidityPeriod: cluster.CertificateAuthority.CACertificateValidityPeriod,
 		KubernetesVersion:           cluster.Versions.Kubernetes,
