@@ -226,7 +226,7 @@ func runClusterTests(ctx context.Context, t *testing.T, k1 *kubeoneBin, infra In
 	waitKubeOneNodesReady(ctx, t, k1)
 
 	client := dynamicClientRetriable(t, k1)
-	cpTests := newCloudProviderTests(client, infra.Provider())
+	cpTests := newCloudProviderTests(client, infra)
 	cpTests.runWithCleanup(t)
 
 	sonobuoyRun(ctx, t, k1, sonobuoyConformanceLite, proxyURL)

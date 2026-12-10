@@ -26,18 +26,61 @@ When using managed control plane:
 - `aws_instance.control_plane` and `aws_elb.control_plane` become unnecessary
   and can be removed from `main.tf`; KubeOne creates its own Network Load
   Balancer instead.
+
+## IPv6-only Clusters
+
+Set `ip_family = "IPv6"` to provision machines in IPv6-only subnets. In this
+mode the configs:
+
+- request an Amazon-provided IPv6 CIDR block for the default VPC (a custom
+  VPC set via `vpc_id` must already have one associated),
+- create IPv6-only subnets (`ipv6_native`, DNS64, resource-name hostnames) for
+  the control plane, static and dynamic workers,
+- create dual-stack "edge" subnets for the bastion (which keeps a public IPv4
+  address), the kube-apiserver load balancer and a NAT gateway,
+- route `64:ff9b::/96` to the NAT gateway (NAT64), so that machines can reach
+  IPv4-only endpoints such as GitHub or the AWS API,
+- replace the classic ELB (IPv4-only) with a dual-stack Network Load Balancer
+  with IPv6 targets,
+- enable the IPv6 instance metadata endpoint and a primary IPv6 address on the
+  control plane and static worker instances,
+- tag the edge subnets with `kubernetes.io/role/elb`, so that the AWS Load
+  Balancer Controller places internet-facing load balancers there.
+
+KubeOne deploys the AWS Load Balancer Controller in IPv6-only clusters, because
+the AWS CCM can provision only IPv4 load balancers. `LoadBalancer` Services
+need the following annotations to get a dual-stack internet-facing Network Load
+Balancer:
+
+```yaml
+service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+service.beta.kubernetes.io/aws-load-balancer-ip-address-type: dualstack
+```
+
+The KubeOne manifest has to use the IPv6 IP family as well, along with a CNI
+that supports it:
+
+```yaml
+apiVersion: kubeone.k8c.io/v1beta2
+kind: KubeOneCluster
+clusterNetwork:
+  ipFamily: IPv6
+```
+
+Instance types must be Nitro-based. Changing `ip_family` of an existing
+cluster recreates the subnets and is not supported.
 ## Requirements
 
 | Name | Version |
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0.0 |
-| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 4.1.0 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 4.1.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
 | <a name="provider_random"></a> [random](#provider\_random) | n/a |
 
 ## Modules
@@ -49,6 +92,7 @@ No modules.
 | Name | Type |
 |------|------|
 | [aws_default_vpc.default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/default_vpc) | resource |
+| [aws_eip.nat64](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eip) | resource |
 | [aws_elb.control_plane](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elb) | resource |
 | [aws_iam_instance_profile.profile](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_instance_profile) | resource |
 | [aws_iam_role.role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
@@ -57,14 +101,24 @@ No modules.
 | [aws_instance.control_plane](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance) | resource |
 | [aws_instance.static_workers1](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/instance) | resource |
 | [aws_key_pair.deployer](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/key_pair) | resource |
+| [aws_lb.control_plane](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb) | resource |
+| [aws_lb_listener.control_plane](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb_listener) | resource |
+| [aws_lb_target_group.control_plane](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb_target_group) | resource |
+| [aws_lb_target_group_attachment.control_plane](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lb_target_group_attachment) | resource |
+| [aws_nat_gateway.nat64](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/nat_gateway) | resource |
+| [aws_route_table.ipv6](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route_table) | resource |
+| [aws_route_table_association.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route_table_association) | resource |
+| [aws_route_table_association.public](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route_table_association) | resource |
 | [aws_security_group.common](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_security_group.elb](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_security_group.ssh](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_security_group_rule.egress_allow_all](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group_rule) | resource |
 | [aws_security_group_rule.ingress_self_allow_all](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group_rule) | resource |
 | [aws_security_group_rule.nodeports](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group_rule) | resource |
+| [aws_subnet.edge](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/subnet) | resource |
 | [aws_subnet.public](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/subnet) | resource |
 | [random_integer.cidr_block](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/integer) | resource |
+| [random_integer.ipv6_cidr_block](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/integer) | resource |
 | [aws_ami.ami](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ami) | data source |
 | [aws_availability_zones.available](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/availability_zones) | data source |
 | [aws_internet_gateway.default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/internet_gateway) | data source |
@@ -98,6 +152,7 @@ No modules.
 | <a name="input_initial_machinedeployment_replicas"></a> [initial\_machinedeployment\_replicas](#input\_initial\_machinedeployment\_replicas) | number of replicas per MachineDeployment | `number` | `1` | no |
 | <a name="input_initial_machinedeployment_spotinstances_max_price"></a> [initial\_machinedeployment\_spotinstances\_max\_price](#input\_initial\_machinedeployment\_spotinstances\_max\_price) | used to specify max spot instance price for initial machine-deployment | `number` | `0` | no |
 | <a name="input_internal_api_lb"></a> [internal\_api\_lb](#input\_internal\_api\_lb) | make kubernetes API loadbalancer internal (reachible only from inside the VPC) | `bool` | `false` | no |
+| <a name="input_ip_family"></a> [ip\_family](#input\_ip\_family) | IP family of the cluster machines. Valid values:<br>  * IPv4 - IPv4-only subnets, classic ELB in front of kube-apiserver<br>  * IPv6 - IPv6-only subnets for control plane and worker machines, dual-stack Network Load Balancer in front of<br>           kube-apiserver, dual-stack edge subnets for the bastion, the load balancer and a NAT64 gateway. Requires<br>           clusterNetwork.ipFamily set to IPv6 in the KubeOne manifest and Nitro-based instance types. | `string` | `"IPv4"` | no |
 | <a name="input_os"></a> [os](#input\_os) | Operating System to use in AMI filtering and MachineDeployment | `string` | `"ubuntu"` | no |
 | <a name="input_provisioning_utility"></a> [provisioning\_utility](#input\_provisioning\_utility) | provisioning utility to be used for Flatcar worker nodes | `string` | `""` | no |
 | <a name="input_ssh_agent_socket"></a> [ssh\_agent\_socket](#input\_ssh\_agent\_socket) | SSH Agent socket, default to grab from $SSH\_AUTH\_SOCK | `string` | `"env:SSH_AUTH_SOCK"` | no |

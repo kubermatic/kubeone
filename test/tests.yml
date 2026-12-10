@@ -327,6 +327,36 @@
     - name: openstack_rhel
     - name: openstack_rockylinux
 
+- scenario: install_containerd_ipv6_external
+  initVersion: v1.35
+  infrastructures:
+    - name: aws_ipv6
+
+- scenario: install_containerd_ipv6_external
+  initVersion: v1.36
+  infrastructures:
+    - name: aws_ipv6
+
+- scenario: install_containerd_ipv6_external
+  initVersion: v1.37
+  infrastructures:
+    - name: aws_ipv6
+
+- scenario: cilium_containerd_ipv6_external
+  initVersion: v1.35
+  infrastructures:
+    - name: aws_ipv6
+
+- scenario: cilium_containerd_ipv6_external
+  initVersion: v1.36
+  infrastructures:
+    - name: aws_ipv6
+
+- scenario: cilium_containerd_ipv6_external
+  initVersion: v1.37
+  infrastructures:
+    - name: aws_ipv6
+
 - scenario: kube_proxy_ipvs_external
   initVersion: v1.35
   infrastructures:

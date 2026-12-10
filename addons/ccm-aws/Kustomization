@@ -22,6 +22,10 @@ patches:
             containers:
               - name: aws-cloud-controller-manager
                 image: '{{ .InternalImages.Get "AwsCCM" }}'
+                env:
+                  # IPv6-only pods can't reach the IPv4 IMDS endpoint (169.254.169.254)
+                  - name: AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE
+                    value: '{{ if .Config.ClusterNetwork.HasIPv4 }}IPv4{{ else }}IPv6{{ end }}'
   - target:
       kind: DaemonSet
       name: aws-cloud-controller-manager

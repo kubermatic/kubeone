@@ -81,6 +81,9 @@ const (
 	// AWS CCM
 	AwsCCM
 
+	// AWS Load Balancer Controller
+	AwsLoadBalancerController
+
 	// Azure CCM
 	AzureCCM
 	AzureCNM
@@ -244,7 +247,7 @@ func baseResources() map[Resource]map[string]string {
 		CalicoThirdPartyPlugins: {"*": "quay.io/calico/third-party-cni-plugins:v3.33.1@sha256:3e1f07559df83c36cc3ff6db7d288e8893893ea9517434d5d9cf1e326737b6f3"},
 		DNSNodeCache:            {"*": "registry.k8s.io/dns/k8s-dns-node-cache:1.27.1@sha256:6748acde83ac08626a27a554da5364e8cac64bc950c6a1b6b939a3d27b364ae7"},
 		Flannel:                 {"*": "docker.io/flannel/flannel:v0.24.4@sha256:b6b426436c5b221226033a90d77544243a2010692dcf6fa7dfe76f732256fd2e"},
-		MachineController:       {"*": "quay.io/kubermatic/machine-controller:d54db023cb7270ada5e1fc8a38de632a30530ebd@sha256:3448a570f36d43e7d501ecdeef51327f063a7b3f755c52dec45245289671728b"},
+		MachineController:       {"*": "quay.io/kubermatic/machine-controller:b9158810eec3bb3a01576caef379b58e644a6a9c@sha256:002630a6b5156f3bf6e3a4252f77ad73c40bac2729bb00fee086e4712440cb16"},
 		MetricsServer:           {"*": "registry.k8s.io/metrics-server/metrics-server:v0.9.0@sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"},
 		OperatingSystemManager:  {"*": "quay.io/kubermatic/operating-system-manager:6e5b8a7c774084e77b9bfd61767cc385b46607f6@sha256:667d4784ad1aa03888dbb7d9fbe384d7c14aae1aa4f761ccca5a62706a426927"},
 	}
@@ -257,6 +260,8 @@ func optionalResources() map[Resource]map[string]string {
 			"1.36.x":   "registry.k8s.io/provider-aws/cloud-controller-manager:v1.36.1@sha256:bea2cdab2bf136f7fe69ca1767c9cda2b28a6470bf908bda299ec34764fd7ed4",
 			">=1.37.x": "registry.k8s.io/provider-aws/cloud-controller-manager:v1.37.0@sha256:af3cbf70e40471e334bacddb7f35bf7ade422bf2f23bc4b47513bea3f3ef1875",
 		},
+
+		AwsLoadBalancerController: {"*": "public.ecr.aws/eks/aws-load-balancer-controller:v2.17.1@sha256:3f4a2222c128a7e2baccae3f1d2cc566c70aa7a6cddda6caa22488fd3aa0337c"},
 
 		CSISnapshotController:  {"*": "registry.k8s.io/sig-storage/snapshot-controller:v8.7.0@sha256:8511f417d0072efcd937aedd7cc79a937d5066e64ee17beb6097301c92742f19"},
 		CSISnapshotProvisioner: {"*": "registry.k8s.io/sig-storage/csi-provisioner:v6.3.0@sha256:a4b0b1a37605b7b04a293e136edf7006ec1786a8eb3f4e5a945f81d667dcc371"},
@@ -475,6 +480,7 @@ func providerResources() map[string][]Resource {
 	return map[string][]Resource{
 		"aws": {
 			AwsCCM,
+			AwsLoadBalancerController,
 			AwsEbsCSI,
 			AwsEbsCSIAttacher,
 			AwsEbsCSILivenessProbe,

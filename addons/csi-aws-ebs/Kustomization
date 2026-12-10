@@ -22,6 +22,10 @@ patches:
             containers:
               - name: ebs-plugin
                 image: '{{ .InternalImages.Get "AwsEbsCSI" }}'
+                env:
+                  # IPv6-only pods can't reach the IPv4 IMDS endpoint (169.254.169.254)
+                  - name: AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE
+                    value: '{{ if .Config.ClusterNetwork.HasIPv4 }}IPv4{{ else }}IPv6{{ end }}'
               - name: node-driver-registrar
                 image: '{{ .InternalImages.Get "AwsEbsCSINodeDriverRegistrar" }}'
               - name: liveness-probe
@@ -38,6 +42,10 @@ patches:
             containers:
               - name: ebs-plugin
                 image: '{{ .InternalImages.Get "AwsEbsCSI" }}'
+                env:
+                  # IPv6-only pods can't reach the IPv4 IMDS endpoint (169.254.169.254)
+                  - name: AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE
+                    value: '{{ if .Config.ClusterNetwork.HasIPv4 }}IPv4{{ else }}IPv6{{ end }}'
               - name: csi-provisioner
                 image: '{{ .InternalImages.Get "AwsEbsCSIProvisioner" }}'
               - name: csi-attacher

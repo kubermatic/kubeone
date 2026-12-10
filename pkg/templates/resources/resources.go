@@ -18,6 +18,7 @@ package resources
 
 import (
 	"fmt"
+	"net"
 	"strings"
 
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
@@ -29,6 +30,7 @@ import (
 // Names of the internal addons
 const (
 	AddonCCMAws                 = "ccm-aws"
+	AddonAwsLoadBalancerCtrl    = "aws-load-balancer-controller"
 	AddonCCMAzure               = "ccm-azure"
 	AddonCCMDigitalOcean        = "ccm-digitalocean"
 	AddonCCMEquinixMetal        = "ccm-equinixmetal"
@@ -69,6 +71,7 @@ const (
 func CloudAddons() []string {
 	return []string{
 		AddonCCMAws,
+		AddonAwsLoadBalancerCtrl,
 		AddonCCMAzure,
 		AddonCCMGCP,
 		AddonCCMDigitalOcean,
@@ -93,8 +96,24 @@ func CloudAddons() []string {
 }
 
 const (
+	// NodeLocalDNSVirtualIP is the address NodeLocalDNS listens on in IPv4 and
+	// IPv4-primary dual-stack clusters.
 	NodeLocalDNSVirtualIP = "169.254.20.10"
+	// NodeLocalDNSVirtualIPv6 is the address NodeLocalDNS listens on in IPv6-only
+	// clusters, where pods can't reach the IPv4 link-local address. It's a unique
+	// local address (fd00::/8), as recommended by the upstream NodeLocalDNS docs.
+	NodeLocalDNSVirtualIPv6 = "fd00:169:254:20::10"
 )
+
+// NodeLocalDNSVirtualIPFor returns the address NodeLocalDNS listens on for the
+// given cluster.
+func NodeLocalDNSVirtualIPFor(cluster *kubeoneapi.KubeOneCluster) string {
+	if cluster.ClusterNetwork.IPFamily.IsIPv6Primary() {
+		return NodeLocalDNSVirtualIPv6
+	}
+
+	return NodeLocalDNSVirtualIP
+}
 
 const (
 	// names used for deployments/labels/etc
@@ -108,6 +127,9 @@ const (
 
 	MetricsServerName      = "metrics-server"
 	MetricsServerNamespace = metav1.NamespaceSystem
+
+	AwsLoadBalancerControllerWebhookName      = "aws-load-balancer-webhook-service"
+	AwsLoadBalancerControllerWebhookNamespace = metav1.NamespaceSystem
 
 	VsphereCSINamespace        = "vmware-system-csi"
 	VsphereCSIWebhookName      = "vsphere-webhook-svc"
@@ -135,12 +157,13 @@ func ClusterDNSIPs(cluster *kubeoneapi.KubeOneCluster) []string {
 	}
 
 	dnsServiceIP := cluster.ClusterNetwork.NthServiceSubnetIP(10)
+	nodeLocalDNSIP := NodeLocalDNSVirtualIPFor(cluster)
 
 	switch {
 	case cluster.Features.NodeLocalDNS != nil && cluster.Features.NodeLocalDNS.Deploy:
-		return []string{NodeLocalDNSVirtualIP}
+		return []string{nodeLocalDNSIP}
 	case cluster.ClusterNetwork.CNI != nil && cluster.ClusterNetwork.CNI.Cilium != nil && cluster.ClusterNetwork.CNI.Cilium.EnableLocalRedirectPolicy:
-		return []string{NodeLocalDNSVirtualIP, dnsServiceIP}
+		return []string{nodeLocalDNSIP, dnsServiceIP}
 	default:
 		return []string{dnsServiceIP}
 	}
@@ -151,11 +174,11 @@ func ClusterDNS(cluster *kubeoneapi.KubeOneCluster) string {
 	return strings.Join(ClusterDNSIPs(cluster), ",")
 }
 
-func ciliumNodeLocalDNSVirtualIP(dnsServiceIP string) string {
-	return fmt.Sprintf("%s,%s", NodeLocalDNSVirtualIP, dnsServiceIP)
-}
+// All returns the resource values exposed to addon templates as .Resources.
+func All(cluster *kubeoneapi.KubeOneCluster) map[string]string {
+	dnsServiceIP := cluster.ClusterNetwork.NthServiceSubnetIP(10)
+	nodeLocalDNSIP := NodeLocalDNSVirtualIPFor(cluster)
 
-func All(dnsServiceIP, clusterDNS string) map[string]string {
 	return map[string]string{
 		"MachineControllerName":             MachineControllerName,
 		"MachineControllerNameSpace":        MachineControllerNameSpace,
@@ -164,9 +187,10 @@ func All(dnsServiceIP, clusterDNS string) map[string]string {
 		"OperatingSystemManagerNamespace":   OperatingSystemManagerNamespace,
 		"OperatingSystemManagerWebhookName": OperatingSystemManagerWebhookName,
 		"KubeletImageRepository":            KubeletImageRepository,
-		"NodeLocalDNSVirtualIP":             NodeLocalDNSVirtualIP,
-		"ClusterDNS":                        clusterDNS,
-		"CiliumNodeLocalDNSVirtualIP":       ciliumNodeLocalDNSVirtualIP(dnsServiceIP),
+		"NodeLocalDNSVirtualIP":             nodeLocalDNSIP,
+		"NodeLocalDNSHealthAddress":         net.JoinHostPort(nodeLocalDNSIP, "8080"),
+		"ClusterDNS":                        ClusterDNS(cluster),
+		"CiliumNodeLocalDNSVirtualIP":       fmt.Sprintf("%s,%s", nodeLocalDNSIP, dnsServiceIP),
 		"CABundleSSLCertFilePath":           cabundle.SSLCertFilePath,
 	}
 }

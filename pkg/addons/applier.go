@@ -150,6 +150,18 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 		return nil, err
 	}
 
+	// Certs for aws-load-balancer-controller webhook
+	lbcCertsMap, err := certificate.NewSignedKubernetesServiceTLSCert(
+		resources.AwsLoadBalancerControllerWebhookName,
+		resources.AwsLoadBalancerControllerWebhookNamespace,
+		s.Cluster.ClusterNetwork.ServiceDomainName,
+		kubeCAPrivateKey,
+		kubeCACert,
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	credsCCM, err := credentials.ProviderCredentials(s.Cluster.CloudProvider, s.CredentialsFilePath, credentials.TypeCCM)
 	if err != nil {
 		return nil, err
@@ -175,11 +187,13 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 	data := templateData{
 		Config: s.Cluster,
 		Certificates: map[string]string{
-			"MachineControllerWebhookCert": mcCertsMap[resources.TLSCertName],
-			"MachineControllerWebhookKey":  mcCertsMap[resources.TLSKeyName],
-			"MetricsServerCert":            msCertsMap[resources.TLSCertName],
-			"MetricsServerKey":             msCertsMap[resources.TLSKeyName],
-			"KubernetesCA":                 mcCertsMap[resources.KubernetesCACertName],
+			"MachineControllerWebhookCert":         mcCertsMap[resources.TLSCertName],
+			"MachineControllerWebhookKey":          mcCertsMap[resources.TLSKeyName],
+			"MetricsServerCert":                    msCertsMap[resources.TLSCertName],
+			"MetricsServerKey":                     msCertsMap[resources.TLSKeyName],
+			"AwsLoadBalancerControllerWebhookCert": lbcCertsMap[resources.TLSCertName],
+			"AwsLoadBalancerControllerWebhookKey":  lbcCertsMap[resources.TLSKeyName],
+			"KubernetesCA":                         mcCertsMap[resources.KubernetesCACertName],
 		},
 		Credentials:                         creds,
 		CustomCredentials:                   customCreds,
@@ -197,7 +211,7 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 			pauseImage: s.PauseImage,
 			resolver:   s.Images.Get,
 		},
-		Resources: resources.All(s.Cluster.ClusterNetwork.NthServiceSubnetIP(10), resources.ClusterDNS(s.Cluster)),
+		Resources: resources.All(s.Cluster),
 		Params:    map[string]string{},
 	}
 
