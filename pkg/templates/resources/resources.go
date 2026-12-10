@@ -30,6 +30,7 @@ import (
 // Names of the internal addons
 const (
 	AddonCCMAws                 = "ccm-aws"
+	AddonAwsLoadBalancerCtrl    = "aws-load-balancer-controller"
 	AddonCCMAzure               = "ccm-azure"
 	AddonCCMDigitalOcean        = "ccm-digitalocean"
 	AddonCCMEquinixMetal        = "ccm-equinixmetal"
@@ -70,6 +71,7 @@ const (
 func CloudAddons() []string {
 	return []string{
 		AddonCCMAws,
+		AddonAwsLoadBalancerCtrl,
 		AddonCCMAzure,
 		AddonCCMGCP,
 		AddonCCMDigitalOcean,
@@ -125,6 +127,9 @@ const (
 
 	MetricsServerName      = "metrics-server"
 	MetricsServerNamespace = metav1.NamespaceSystem
+
+	AwsLoadBalancerControllerWebhookName      = "aws-load-balancer-webhook-service"
+	AwsLoadBalancerControllerWebhookNamespace = metav1.NamespaceSystem
 
 	VsphereCSINamespace        = "vmware-system-csi"
 	VsphereCSIWebhookName      = "vsphere-webhook-svc"

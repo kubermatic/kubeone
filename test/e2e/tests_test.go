@@ -3142,6 +3142,78 @@ func TestOpenstackRockylinuxUpgradeCiliumContainerdExternalFromV1_36_ToV1_37(t *
 	scenario.Run(ctx, t)
 }
 
+func TestAwsIpv6InstallContainerdIpv6ExternalV1_35(t *testing.T) {
+	ctx := NewSignalContext(t.Context(), t.Logf)
+	infra := Infrastructures["aws_ipv6"]
+	scenario := Scenarios["install_containerd_ipv6_external"]
+	scenario.SetInfra(infra)
+	scenario.SetVersions("v1.35")
+	if err := scenario.FetchVersions(); err != nil {
+		t.Fatal(err)
+	}
+	scenario.Run(ctx, t)
+}
+
+func TestAwsIpv6InstallContainerdIpv6ExternalV1_36(t *testing.T) {
+	ctx := NewSignalContext(t.Context(), t.Logf)
+	infra := Infrastructures["aws_ipv6"]
+	scenario := Scenarios["install_containerd_ipv6_external"]
+	scenario.SetInfra(infra)
+	scenario.SetVersions("v1.36")
+	if err := scenario.FetchVersions(); err != nil {
+		t.Fatal(err)
+	}
+	scenario.Run(ctx, t)
+}
+
+func TestAwsIpv6InstallContainerdIpv6ExternalV1_37(t *testing.T) {
+	ctx := NewSignalContext(t.Context(), t.Logf)
+	infra := Infrastructures["aws_ipv6"]
+	scenario := Scenarios["install_containerd_ipv6_external"]
+	scenario.SetInfra(infra)
+	scenario.SetVersions("v1.37")
+	if err := scenario.FetchVersions(); err != nil {
+		t.Fatal(err)
+	}
+	scenario.Run(ctx, t)
+}
+
+func TestAwsIpv6CiliumContainerdIpv6ExternalV1_35(t *testing.T) {
+	ctx := NewSignalContext(t.Context(), t.Logf)
+	infra := Infrastructures["aws_ipv6"]
+	scenario := Scenarios["cilium_containerd_ipv6_external"]
+	scenario.SetInfra(infra)
+	scenario.SetVersions("v1.35")
+	if err := scenario.FetchVersions(); err != nil {
+		t.Fatal(err)
+	}
+	scenario.Run(ctx, t)
+}
+
+func TestAwsIpv6CiliumContainerdIpv6ExternalV1_36(t *testing.T) {
+	ctx := NewSignalContext(t.Context(), t.Logf)
+	infra := Infrastructures["aws_ipv6"]
+	scenario := Scenarios["cilium_containerd_ipv6_external"]
+	scenario.SetInfra(infra)
+	scenario.SetVersions("v1.36")
+	if err := scenario.FetchVersions(); err != nil {
+		t.Fatal(err)
+	}
+	scenario.Run(ctx, t)
+}
+
+func TestAwsIpv6CiliumContainerdIpv6ExternalV1_37(t *testing.T) {
+	ctx := NewSignalContext(t.Context(), t.Logf)
+	infra := Infrastructures["aws_ipv6"]
+	scenario := Scenarios["cilium_containerd_ipv6_external"]
+	scenario.SetInfra(infra)
+	scenario.SetVersions("v1.37")
+	if err := scenario.FetchVersions(); err != nil {
+		t.Fatal(err)
+	}
+	scenario.Run(ctx, t)
+}
+
 func TestAwsDefaultKubeProxyIpvsExternalV1_35(t *testing.T) {
 	ctx := NewSignalContext(t.Context(), t.Logf)
 	infra := Infrastructures["aws_default"]

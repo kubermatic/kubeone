@@ -67,6 +67,34 @@ var (
 				outputDir:  "/logs/artifacts/logs",
 			},
 		},
+		"aws_ipv6": {
+			name:   "aws_ipv6",
+			osName: "Ubuntu",
+			lbAnnotations: map[string]string{
+				"service.beta.kubernetes.io/aws-load-balancer-scheme":          "internet-facing",
+				"service.beta.kubernetes.io/aws-load-balancer-ip-address-type": "dualstack",
+			},
+			labels: map[string]string{
+				"preset-goproxy":         "true",
+				"preset-aws-e2e-kubeone": "true",
+			},
+			environ: map[string]string{
+				"PROVIDER": "aws",
+			},
+			terraform: terraformBin{
+				path:    "../../examples/terraform/aws",
+				varFile: "testdata/aws_medium.tfvars",
+				vars: []string{
+					"ip_family=IPv6",
+					// exercise the dual-stack NLB used in front of kube-apiserver in IPv6 mode
+					"disable_kubeapi_loadbalancer=false",
+				},
+			},
+			protokol: protokolBin{
+				namespaces: []string{"kube-system"},
+				outputDir:  "/logs/artifacts/logs",
+			},
+		},
 		"aws_default_stable": {
 			name:   "aws_default_stable",
 			osName: "Ubuntu",
@@ -707,6 +735,9 @@ var (
 				"preset-goproxy": "true",
 				"preset-hetzner": "true",
 			},
+			lbAnnotations: map[string]string{
+				"load-balancer.hetzner.cloud/location": "nbg1",
+			},
 			environ: map[string]string{
 				"PROVIDER": "hetzner",
 			},
@@ -725,6 +756,9 @@ var (
 			labels: map[string]string{
 				"preset-goproxy": "true",
 				"preset-hetzner": "true",
+			},
+			lbAnnotations: map[string]string{
+				"load-balancer.hetzner.cloud/location": "nbg1",
 			},
 			environ: map[string]string{
 				"PROVIDER": "hetzner",
@@ -747,6 +781,9 @@ var (
 			environ: map[string]string{
 				"PROVIDER": "hetzner",
 			},
+			lbAnnotations: map[string]string{
+				"load-balancer.hetzner.cloud/location": "nbg1",
+			},
 			terraform: terraformBin{
 				path: "../../../kubeone-stable/examples/terraform/hetzner",
 				vars: []string{
@@ -764,6 +801,9 @@ var (
 			labels: map[string]string{
 				"preset-goproxy": "true",
 				"preset-hetzner": "true",
+			},
+			lbAnnotations: map[string]string{
+				"load-balancer.hetzner.cloud/location": "nbg1",
 			},
 			environ: map[string]string{
 				"PROVIDER": "hetzner",
@@ -787,6 +827,9 @@ var (
 				"preset-goproxy": "true",
 				"preset-hetzner": "true",
 			},
+			lbAnnotations: map[string]string{
+				"load-balancer.hetzner.cloud/location": "nbg1",
+			},
 			environ: map[string]string{
 				"PROVIDER": "hetzner",
 			},
@@ -808,6 +851,9 @@ var (
 			labels: map[string]string{
 				"preset-goproxy": "true",
 				"preset-hetzner": "true",
+			},
+			lbAnnotations: map[string]string{
+				"load-balancer.hetzner.cloud/location": "nbg1",
 			},
 			environ: map[string]string{
 				"PROVIDER": "hetzner",
@@ -1177,6 +1223,16 @@ var (
 			HumanReadableName:    "Cluster Upgrading (External, Cilium)",
 			ManifestTemplatePath: "testdata/containerd_cilium_external.yaml",
 		},
+		"install_containerd_ipv6_external": &scenarioInstall{
+			Name:                 "install_containerd_ipv6_external",
+			HumanReadableName:    "Cluster Provisioning (External, IPv6-only)",
+			ManifestTemplatePath: "testdata/containerd_ipv6_external.yaml",
+		},
+		"cilium_containerd_ipv6_external": &scenarioInstall{
+			Name:                 "cilium_containerd_ipv6_external",
+			HumanReadableName:    "Cluster Provisioning (External, Cilium, IPv6-only)",
+			ManifestTemplatePath: "testdata/containerd_cilium_ipv6_external.yaml",
+		},
 		"kube_proxy_ipvs_external": &scenarioInstall{
 			Name:                 "kube_proxy_ipvs_external",
 			HumanReadableName:    "Cluster Provisioning (External, kube-proxy IPVS)",
@@ -1212,6 +1268,7 @@ type Infra struct {
 	// the supporting infrastructure, KubeOne provisions the control plane
 	// itself from .controlPlane.nodeSets
 	managedControlPlane bool
+	lbAnnotations       map[string]string
 	environ             map[string]string
 	terraform           terraformBin
 	protokol            protokolBin

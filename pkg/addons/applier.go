@@ -150,6 +150,18 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 		return nil, err
 	}
 
+	// Certs for aws-load-balancer-controller webhook
+	lbcCertsMap, err := certificate.NewSignedKubernetesServiceTLSCert(
+		resources.AwsLoadBalancerControllerWebhookName,
+		resources.AwsLoadBalancerControllerWebhookNamespace,
+		s.Cluster.ClusterNetwork.ServiceDomainName,
+		kubeCAPrivateKey,
+		kubeCACert,
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	credsCCM, err := credentials.ProviderCredentials(s.Cluster.CloudProvider, s.CredentialsFilePath, credentials.TypeCCM)
 	if err != nil {
 		return nil, err
@@ -175,13 +187,13 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 	data := templateData{
 		Config: s.Cluster,
 		Certificates: map[string]string{
-			"MachineControllerWebhookCert": mcCertsMap[resources.TLSCertName],
-			"MachineControllerWebhookKey":  mcCertsMap[resources.TLSKeyName],
-			"MetricsServerCert":            msCertsMap[resources.TLSCertName],
-			"MetricsServerKey":             msCertsMap[resources.TLSKeyName],
-			// The whole CA file, not only the signing certificate: during a PKI rotation it is a bundle of the old
-			// and the new CA, and webhook clients have to trust both.
-			"KubernetesCA": string(s.Configuration.KubernetesPKI[certificate.KubernetesCACertPath]),
+			"MachineControllerWebhookCert":         mcCertsMap[resources.TLSCertName],
+			"MachineControllerWebhookKey":          mcCertsMap[resources.TLSKeyName],
+			"MetricsServerCert":                    msCertsMap[resources.TLSCertName],
+			"MetricsServerKey":                     msCertsMap[resources.TLSKeyName],
+			"AwsLoadBalancerControllerWebhookCert": lbcCertsMap[resources.TLSCertName],
+			"AwsLoadBalancerControllerWebhookKey":  lbcCertsMap[resources.TLSKeyName],
+			"KubernetesCA":                         string(s.Configuration.KubernetesPKI[certificate.KubernetesCACertPath]),
 		},
 		Credentials:                         creds,
 		CustomCredentials:                   customCreds,

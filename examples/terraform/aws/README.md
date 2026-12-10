@@ -42,8 +42,20 @@ mode the configs:
   IPv4-only endpoints such as GitHub or the AWS API,
 - replace the classic ELB (IPv4-only) with a dual-stack Network Load Balancer
   with IPv6 targets,
-- enable the IPv6 instance metadata endpoint on the control plane and static
-  worker instances.
+- enable the IPv6 instance metadata endpoint and a primary IPv6 address on the
+  control plane and static worker instances,
+- tag the edge subnets with `kubernetes.io/role/elb`, so that the AWS Load
+  Balancer Controller places internet-facing load balancers there.
+
+KubeOne deploys the AWS Load Balancer Controller in IPv6-only clusters, because
+the AWS CCM can provision only IPv4 load balancers. `LoadBalancer` Services
+need the following annotations to get a dual-stack internet-facing Network Load
+Balancer:
+
+```yaml
+service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+service.beta.kubernetes.io/aws-load-balancer-ip-address-type: dualstack
+```
 
 The KubeOne manifest has to use the IPv6 IP family as well, along with a CNI
 that supports it:
