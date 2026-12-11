@@ -105,7 +105,7 @@ func NewSignedKubernetesServiceTLSCert(name, namespace, domain string, caKey cry
 
 	newKPKey, err := NewPrivateKey()
 	if err != nil {
-		return nil, fail.Runtime(err, "generating RSA private key")
+		return nil, err
 	}
 
 	certCfg := certutil.Config{
@@ -121,9 +121,14 @@ func NewSignedKubernetesServiceTLSCert(name, namespace, domain string, caKey cry
 		return nil, fail.Runtime(err, "generating certificate")
 	}
 
+	newKPKeyPEM, err := encodePrivateKeyPEM(newKPKey)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]string{
 		resources.TLSCertName:          string(encodeCertPEM(newKPCert)),
-		resources.TLSKeyName:           string(encodePrivateKeyPEM(newKPKey)),
+		resources.TLSKeyName:           string(newKPKeyPEM),
 		resources.KubernetesCACertName: string(encodeCertPEM(caCert)),
 	}, nil
 }

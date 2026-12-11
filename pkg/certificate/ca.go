@@ -48,7 +48,9 @@ func kubernetesPKICAFiles() []string {
 	}
 }
 
-func DownloadKubePKI(s *state.State, _ *kubeoneapi.HostConfig, _ executor.Interface) error {
+// FetchKubePKI reads the Kubernetes CA files from the node into s.Configuration.KubernetesPKI, without writing a
+// backup.
+func FetchKubePKI(s *state.State, _ *kubeoneapi.HostConfig, _ executor.Interface) error {
 	sshfs := s.Runner.NewFS()
 
 	for _, fname := range kubernetesPKICAFiles() {
@@ -57,6 +59,14 @@ func DownloadKubePKI(s *state.State, _ *kubeoneapi.HostConfig, _ executor.Interf
 			return err
 		}
 		s.Configuration.KubernetesPKI[fname] = buf
+	}
+
+	return nil
+}
+
+func DownloadKubePKI(s *state.State, node *kubeoneapi.HostConfig, conn executor.Interface) error {
+	if err := FetchKubePKI(s, node, conn); err != nil {
+		return err
 	}
 
 	if s.BackupFile != "" {

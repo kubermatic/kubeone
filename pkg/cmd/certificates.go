@@ -17,11 +17,14 @@ limitations under the License.
 package cmd
 
 import (
+	"errors"
+
 	"github.com/MakeNowJust/heredoc/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	"k8c.io/kubeone/pkg/certificate"
+	"k8c.io/kubeone/pkg/fail"
 	"k8c.io/kubeone/pkg/kubeconfig"
 	"k8c.io/kubeone/pkg/state"
 	"k8c.io/kubeone/pkg/tasks"
@@ -33,6 +36,7 @@ func certificatesCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 		Short: "certificates manipulations",
 	}
 	cmd.AddCommand(certificatesRenewCmd(rootFlags))
+	cmd.AddCommand(certificatesRotateCACmd(rootFlags))
 
 	return cmd
 }
@@ -70,6 +74,13 @@ func certificatesRenewCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 
 			if err := probbing.Run(st); err != nil {
 				return err
+			}
+
+			if st.LiveCluster.PKIRotationInProgress {
+				return fail.RuntimeError{
+					Op:  "checking PKI rotation",
+					Err: errors.New("a PKI rotation is in progress, finish or abort it with `kubeone certificates rotate-ca` first"),
+				}
 			}
 
 			renew := append(
