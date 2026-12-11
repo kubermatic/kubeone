@@ -401,6 +401,13 @@ func runApplyUpgradeIfNeeded(s *state.State, opts *applyOpts) error {
 		tasksToRun = tasks.WithRemoveExtraEtcdMembers(tasksToRun)
 	}
 
+	if (upgradeNeeded || opts.ForceUpgrade) && s.LiveCluster.PKIRotationInProgress {
+		return fail.RuntimeError{
+			Op:  "checking PKI rotation",
+			Err: errors.New("a PKI rotation is in progress, finish or abort it with `kubeone certificates rotate-ca` before upgrading"),
+		}
+	}
+
 	if upgradeNeeded || opts.ForceUpgrade {
 		// disable case, we do this as early as possible.
 		if s.ShouldDisableEncryption() {
