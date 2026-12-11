@@ -596,13 +596,9 @@ func investigateCluster(s *state.State) error {
 	s.LiveCluster.AuthenticationConfigEnabled = authenticationConfigEnabled
 	s.LiveCluster.Lock.Unlock()
 
-	kubeProxyMode, err := detectKubeProxyMode(s)
-	if err != nil {
+	if err = detectKubeProxyModeAndPKIRotation(s); err != nil {
 		return err
 	}
-	s.LiveCluster.Lock.Lock()
-	s.LiveCluster.KubeProxyMode = kubeProxyMode
-	s.LiveCluster.Lock.Unlock()
 
 	encryptionEnabled, err := detectEncryptionProvidersEnabled(s)
 	if err != nil {
@@ -617,6 +613,26 @@ func investigateCluster(s *state.State) error {
 			return fErr
 		}
 	}
+
+	return nil
+}
+
+func detectKubeProxyModeAndPKIRotation(s *state.State) error {
+	kubeProxyMode, err := detectKubeProxyMode(s)
+	if err != nil {
+		return err
+	}
+
+	pkiRotation, err := LoadPKIRotationStatus(s)
+	if err != nil {
+		return err
+	}
+
+	s.LiveCluster.Lock.Lock()
+	defer s.LiveCluster.Lock.Unlock()
+
+	s.LiveCluster.KubeProxyMode = kubeProxyMode
+	s.LiveCluster.PKIRotationInProgress = pkiRotation != nil
 
 	return nil
 }
