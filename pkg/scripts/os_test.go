@@ -48,6 +48,12 @@ func withInsecureRegistry(registry string) genClusterOpts {
 	}
 }
 
+func withoutConfigureRepositories() genClusterOpts {
+	return func(cls *kubeoneapi.KubeOneCluster) {
+		cls.SystemPackages.ConfigureRepositories = false
+	}
+}
+
 func genCluster(opts ...genClusterOpts) kubeoneapi.KubeOneCluster {
 	cls := &kubeoneapi.KubeOneCluster{
 		Versions: kubeoneapi.VersionConfig{

@@ -43,7 +43,56 @@ Acquire::http::Proxy "{{ .HTTP_PROXY }}";
 {{- end }}
 EOF
 
+{{ if .CONFIGURE_REPOSITORIES -}}
 sudo apt-get update
+{{ else -}}
+# deb_packages_installed returns 0 if every package is installed (held counts)
+# and, for name=pattern arguments, its version matches the pattern.
+deb_packages_installed() {
+	local pkg ver
+	for pkg in "$@"; do
+		ver="*"
+		case "$pkg" in *=*) ver="${pkg#*=}" ;; esac
+		case "$(dpkg-query -W -f='${Status} ${Version}' "${pkg%%=*}" 2>/dev/null)" in
+			"install ok installed "$ver | "hold ok installed "$ver) ;;
+			*) return 1 ;;
+		esac
+	done
+}
+
+# Without configured repositories this is the only apt-get update in this
+# script. Skip it if every package installed below is already there in the
+# requested version, so nodes that can't reach their repositories don't wait
+# for apt to time out.
+if ! deb_packages_installed \
+	apt-transport-https \
+	ca-certificates \
+	curl \
+	gnupg \
+	apparmor-utils \
+	lsb-release \
+	{{- if .INSTALL_ISCSI_AND_NFS }}
+	open-iscsi \
+	nfs-common \
+	{{- end }}
+	rsync \
+	{{- if .INSTALL_CONTAINERD }}
+	containerd.io={{ .CONTAINERD_VERSION }} \
+	{{- end }}
+	{{- if .KUBELET }}
+	"kubelet={{ .KUBERNETES_VERSION }}-*" \
+	{{- end }}
+	{{- if .KUBEADM }}
+	"kubeadm={{ .KUBERNETES_VERSION }}-*" \
+	{{- end }}
+	{{- if .KUBECTL }}
+	"kubectl={{ .KUBERNETES_VERSION }}-*" \
+	{{- end }}
+	kubernetes-cni \
+	cri-tools; then
+	sudo apt-get update
+fi
+{{ end -}}
 sudo DEBIAN_FRONTEND=noninteractive apt-get install --option "Dpkg::Options::=--force-confold" -y --no-install-recommends \
 	apt-transport-https \
 	ca-certificates \
@@ -142,6 +191,7 @@ func DebScript(cluster *kubeoneapi.KubeOneCluster, params Params) (string, error
 		"HTTP_PROXY":              cluster.Proxy.HTTP,
 		"HTTPS_PROXY":             cluster.Proxy.HTTPS,
 		"INSTALL_CONTAINERD":      cluster.ContainerRuntime.Containerd,
+		"CONTAINERD_VERSION":      defaultContainerdVersion,
 		"INSTALL_ISCSI_AND_NFS":   installISCSIAndNFS(cluster),
 		"IPV6_ENABLED":            cluster.ClusterNetwork.HasIPv6(),
 		"JOURNALD_SYSTEM_MAX_USE": cluster.Journald.SystemMaxUse,

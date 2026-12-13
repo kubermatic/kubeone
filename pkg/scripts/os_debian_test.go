@@ -51,6 +51,11 @@ func TestDebScript(t *testing.T) {
 			params:  Params{Kubeadm: true, Kubectl: true, Kubelet: true},
 		},
 		{
+			name:    "install all without configuring repositories",
+			cluster: genCluster(withoutConfigureRepositories()),
+			params:  Params{Kubeadm: true, Kubectl: true, Kubelet: true},
+		},
+		{
 			name:    "upgrade kubeadm and kubectl",
 			cluster: genCluster(),
 			params:  Params{Upgrade: true, Kubeadm: true, Kubectl: true},
@@ -63,6 +68,11 @@ func TestDebScript(t *testing.T) {
 		{
 			name:    "upgrade kubelet",
 			cluster: genCluster(),
+			params:  Params{Upgrade: true, Kubelet: true},
+		},
+		{
+			name:    "upgrade kubelet without configuring repositories",
+			cluster: genCluster(withoutConfigureRepositories()),
 			params:  Params{Upgrade: true, Kubelet: true},
 		},
 	}
