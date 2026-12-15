@@ -1,3 +1,21 @@
+# [v1.14.5](https://github.com/kubermatic/kubeone/releases/tag/v1.14.5) - 2026-12-15
+
+## Changelog since v1.14.4
+
+## Changes by Kind
+
+### Bugfixes or Regression
+
+- Update golang.org/x/net v0.60.0 ([#4253](https://github.com/kubermatic/kubeone/pull/4253)), [@kron4eg](https://github.com/kron4eg))
+- Update vulnerable golang.org/x/net to v0.64.0 ([#4363](https://github.com/kubermatic/kubeone/pull/4363)), [@kron4eg](https://github.com/kron4eg))
+- Fix OSM flags cluster-dns handling ([#4256](https://github.com/kubermatic/kubeone/pull/4256)), [@kron4eg](https://github.com/kron4eg))
+- add lease permissions for Cilium and enable l2announcements in helm values ([#4258](https://github.com/kubermatic/kubeone/pull/4258)), [@kron4eg](https://github.com/kron4eg))
+
+### Updates
+
+- Bump OSM to v1.11.5 (#[4302](https://github.com/kubermatic/kubeone/pull/4302)), [@kron4eg](https://github.com/kron4eg))
+- Update Calico images and manifests to v3.32.4 (#[4354](https://github.com/kubermatic/kubeone/pull/4354)), [@kron4eg](https://github.com/kron4eg))
+
 # [v1.14.4](https://github.com/kubermatic/kubeone/releases/tag/v1.14.4) - 2026-10-06
 
 ## Changelog since v1.14.3
