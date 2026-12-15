@@ -574,17 +574,21 @@ func newNodeRegistration(s *state.State, host kubeoneapi.HostConfig) kubeadmv1be
 
 	// --node-ip flag must be set on kubelet when:
 	//   - when running IPv6 Dualstack without CCM
-	//   - when IPv6 Dualstack is disabled
-	if s.Cluster.ClusterNetwork.IPFamily.IsDualstack() {
+	//   - when IPv6 Dualstack is disabled (IPv4-only and IPv6-only clusters)
+	switch s.Cluster.ClusterNetwork.IPFamily {
+	case kubeoneapi.IPFamilyIPv4IPv6:
 		if !s.Cluster.IsExternal(host) {
-			switch s.Cluster.ClusterNetwork.IPFamily { //nolint:exhaustive
-			case kubeoneapi.IPFamilyIPv4IPv6:
-				kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", newNodeIP(host)+","+host.IPv6Addresses[0])
-			case kubeoneapi.IPFamilyIPv6IPv4:
-				kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", host.IPv6Addresses[0]+","+newNodeIP(host))
-			}
+			kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", newNodeIP(host)+","+host.IPv6Addresses[0])
 		}
-	} else {
+	case kubeoneapi.IPFamilyIPv6IPv4:
+		if !s.Cluster.IsExternal(host) {
+			kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", host.IPv6Addresses[0]+","+newNodeIP(host))
+		}
+	case kubeoneapi.IPFamilyIPv6:
+		kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", host.IPv6Addresses[0])
+	case kubeoneapi.IPFamilyIPv4:
+		kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", newNodeIP(host))
+	default:
 		kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", newNodeIP(host))
 	}
 

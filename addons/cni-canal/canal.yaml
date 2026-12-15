@@ -11304,6 +11304,12 @@ spec:
                   key: FELIX_IPV6SUPPORT
                   name: canal-config
                   optional: true
+            - name: IP
+              valueFrom:
+                configMapKeyRef:
+                  key: IP
+                  name: canal-config
+                  optional: true
             - name: IP6
               valueFrom:
                 configMapKeyRef:
@@ -11336,8 +11342,6 @@ spec:
               value: k8s,canal
             - name: FELIX_IPTABLESREFRESHINTERVAL
               value: "60"
-            - name: IP
-              value: ""
             - name: CALICO_DISABLE_FILE_LOGGING
               value: "true"
             - name: FELIX_DEFAULTENDPOINTTOHOSTACTION

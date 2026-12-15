@@ -76,6 +76,8 @@ data:
     {
       {{ if .Config.ClusterNetwork.HasIPv4 }}
       "Network": "{{ .Config.ClusterNetwork.PodSubnet }}",
+      {{ else }}
+      "EnableIPv4": false,
       {{ end }}
       {{ if .Config.ClusterNetwork.HasIPv6 }}
       "EnableIPv6": true,
@@ -85,6 +87,11 @@ data:
         "Type": "vxlan"
       }
     }
+
+  {{ if not .Config.ClusterNetwork.HasIPv4 }}
+  # Disable IPv4 address autodetection on IPv6-only clusters.
+  IP: "none"
+  {{ end }}
 
   {{ if .Config.ClusterNetwork.HasIPv4 }}
   # The default IPv4 pool to create on startup if none exists. Pod IPs will be

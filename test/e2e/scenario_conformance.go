@@ -145,7 +145,7 @@ func (scenario *scenarioConformance) test(ctx context.Context, t *testing.T) {
 	waitKubeOneNodesReady(ctx, t, k1)
 
 	client := dynamicClientRetriable(t, k1)
-	cpTests := newCloudProviderTests(client, scenario.infra.Provider())
+	cpTests := newCloudProviderTests(client, scenario.infra)
 	cpTests.runWithCleanup(t)
 
 	sonobuoyRun(ctx, t, k1, sonobuoyConformance, proxyURL)

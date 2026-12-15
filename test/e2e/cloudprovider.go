@@ -71,16 +71,16 @@ const (
 var cloudProviderPodLabels = map[string]string{"app": "test-cp"}
 
 type cloudProviderTests struct {
-	ctx      context.Context
-	client   ctrlruntimeclient.Client
-	provider string
+	ctx    context.Context
+	client ctrlruntimeclient.Client
+	infra  Infra
 }
 
-func newCloudProviderTests(client ctrlruntimeclient.Client, provider string) *cloudProviderTests {
+func newCloudProviderTests(client ctrlruntimeclient.Client, infra Infra) *cloudProviderTests {
 	return &cloudProviderTests{
-		ctx:      context.Background(),
-		client:   client,
-		provider: provider,
+		ctx:    context.Background(),
+		client: client,
+		infra:  infra,
 	}
 }
 
@@ -96,8 +96,8 @@ func (c *cloudProviderTests) runWithCleanup(t *testing.T) {
 }
 
 func (c *cloudProviderTests) createStatefulSetWithStorage(t *testing.T) {
-	if !supportsStorageTests(c.provider) {
-		t.Logf("Skipping cloud provider storage tests because cloud provider %q is not supported.", c.provider)
+	if !supportsStorageTests(c.infra.Provider()) {
+		t.Logf("Skipping cloud provider storage tests because cloud provider %q is not supported.", c.infra.Provider())
 
 		return
 	}
@@ -233,8 +233,8 @@ func (c *cloudProviderTests) validateStatefulSetReadiness(t *testing.T) {
 }
 
 func (c *cloudProviderTests) exposeStatefulSet(t *testing.T) {
-	if !supportsLoadBalancerTests(c.provider) {
-		t.Logf("Skipping cloud provider load balancer tests because cloud provider %q is not supported.", c.provider)
+	if !supportsLoadBalancerTests(c.infra.Provider()) {
+		t.Logf("Skipping cloud provider load balancer tests because cloud provider %q is not supported.", c.infra.Provider())
 
 		return
 	}
@@ -242,13 +242,9 @@ func (c *cloudProviderTests) exposeStatefulSet(t *testing.T) {
 	t.Log("Testing Load Balancer support...")
 
 	svc := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cpTestServiceName,
-			Namespace: cpTestNamespaceName,
-			Annotations: map[string]string{
-				"load-balancer.hetzner.cloud/location": "nbg1",
-			},
-		},
+		Name:        cpTestServiceName,
+		Namespace:   cpTestNamespaceName,
+		Annotations: c.infra.lbAnnotations,
 		Spec: corev1.ServiceSpec{
 			Type:     corev1.ServiceTypeLoadBalancer,
 			Selector: cloudProviderPodLabels,

@@ -1,0 +1,21 @@
+clusterName: '{{ "{{ .Config.Name }}" }}'
+
+# region and VPC ID are discovered through IMDS, the IMDS hop limit is high enough only on the control plane
+# instances created by the KubeOne Terraform configs
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
+env:
+  # IPv6-only pods can't reach the IPv4 IMDS endpoint (169.254.169.254)
+  AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE: '{{ if .Config.ClusterNetwork.HasIPv4 }}IPv4{{ else }}IPv6{{ end }}'
+
+# placeholders, replaced with KubeOne-generated certificates by `make update`
+# webhookTLS:
+#   caCert: KUBEONE_WEBHOOK_CA
+#   cert: KUBEONE_WEBHOOK_CERT
+#   key: KUBEONE_WEBHOOK_KEY

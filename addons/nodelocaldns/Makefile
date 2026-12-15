@@ -17,4 +17,4 @@ SHELL := /bin/bash
 
 .PHONY: update
 update:
-	kubectl kustomize . | yq | sed 's/__PILLAR__DNS__DOMAIN__/{{ .Config.ClusterNetwork.ServiceDomainName }}/' > nodelocaldns.yaml
+	kubectl kustomize . | yq | sed -e 's/__PILLAR__DNS__DOMAIN__/{{ .Config.ClusterNetwork.ServiceDomainName }}/' -e 's/health __PILLAR__LOCAL__DNS__:8080/health {{ .Resources.NodeLocalDNSHealthAddress }}/' > nodelocaldns.yaml

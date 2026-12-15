@@ -408,3 +408,68 @@ func TestNewConfigWorkerExternalCloudProvider(t *testing.T) {
 		})
 	}
 }
+
+func TestNewConfigWorkerNodeIP(t *testing.T) {
+	tests := []struct {
+		name       string
+		ipFamily   kubeoneapi.IPFamily
+		external   bool
+		wantNodeIP string
+	}{
+		{
+			name:       "ipv4 uses the private address",
+			ipFamily:   kubeoneapi.IPFamilyIPv4,
+			wantNodeIP: "10.0.0.1",
+		},
+		{
+			name:       "ipv6 uses the first ipv6 address",
+			ipFamily:   kubeoneapi.IPFamilyIPv6,
+			wantNodeIP: "fd00::1",
+		},
+		{
+			name:       "ipv6 with external cloud provider uses the first ipv6 address",
+			ipFamily:   kubeoneapi.IPFamilyIPv6,
+			external:   true,
+			wantNodeIP: "fd00::1",
+		},
+		{
+			name:       "ipv4+ipv6 without external cloud provider uses both addresses",
+			ipFamily:   kubeoneapi.IPFamilyIPv4IPv6,
+			wantNodeIP: "10.0.0.1,fd00::1",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &state.State{
+				Cluster: &kubeoneapi.KubeOneCluster{
+					APIEndpoint:    kubeoneapi.APIEndpoint{Host: "api.example.com", Port: 6443},
+					CloudProvider:  kubeoneapi.CloudProviderSpec{External: tc.external},
+					ClusterNetwork: kubeoneapi.ClusterNetworkConfig{IPFamily: tc.ipFamily},
+				},
+				JoinToken: "abcdef.0123456789abcdef",
+			}
+			host := kubeoneapi.HostConfig{
+				PublicAddress:  "1.1.1.1",
+				PrivateAddress: "10.0.0.1",
+				IPv6Addresses:  []string{"fd00::1", "fd00::2"},
+			}
+
+			cfg, err := NewConfigWorker(s, host)
+			if err != nil {
+				t.Fatalf("NewConfigWorker() error = %v", err)
+			}
+
+			var gotNodeIP string
+			for _, arg := range cfg.JoinConfiguration.NodeRegistration.KubeletExtraArgs {
+				if arg.Name == "node-ip" {
+					gotNodeIP = arg.Value
+				}
+			}
+
+			if gotNodeIP != tc.wantNodeIP {
+				t.Errorf("node-ip = %q, want %q", gotNodeIP, tc.wantNodeIP)
+			}
+		})
+	}
+}

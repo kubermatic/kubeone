@@ -64,8 +64,8 @@ data:
   enable-health-checking: "true"
   enable-hubble: "{{ .Config.ClusterNetwork.CNI.Cilium.EnableHubble }}"
   enable-ipv4-big-tcp: "false"
-  enable-ipv4-masquerade: "true"
-  enable-ipv4: "true"
+  enable-ipv4-masquerade: "{{ .Config.ClusterNetwork.HasIPv4 }}"
+  enable-ipv4: "{{ .Config.ClusterNetwork.HasIPv4 }}"
   enable-ipv6-big-tcp: "false"
   enable-ipv6-masquerade: "true"
   enable-ipv6: "{{ .Config.ClusterNetwork.HasIPv6 }}"
@@ -173,6 +173,9 @@ data:
   tofqdns-preallocate-identities: "true"
   tofqdns-proxy-response-max-delay: 100ms
   tunnel-protocol: vxlan
+{{ if not .Config.ClusterNetwork.HasIPv4 }}
+  underlay-protocol: ipv6
+{{ end }}
   tunnel-source-port-range: 0-0
   unmanaged-pod-watcher-interval: 15s
   vtep-cidr: ""
