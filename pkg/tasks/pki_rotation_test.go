@@ -1,0 +1,127 @@
+/*
+Copyright 2026 The KubeOne Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package tasks
+
+import (
+	"crypto/tls"
+	"encoding/pem"
+	"testing"
+	"time"
+
+	"k8c.io/kubeone/pkg/certificate"
+
+	certutil "k8s.io/client-go/util/cert"
+	"k8s.io/client-go/util/keyutil"
+)
+
+func testOldCAMaterial(t *testing.T) map[string][]byte {
+	t.Helper()
+
+	old := map[string][]byte{}
+
+	for _, track := range certificate.AllRotationTracks() {
+		key, err := certificate.NewPrivateKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		keyPEM, err := keyutil.MarshalPrivateKeyToPEM(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old[track.SigningFile()] = keyPEM
+
+		if !track.IsCA() {
+			pubPEM, pubErr := certificate.EncodePublicKeyPEM(&key.PublicKey)
+			if pubErr != nil {
+				t.Fatal(pubErr)
+			}
+			old[track.TrustFile()] = pubPEM
+
+			continue
+		}
+
+		cert, err := certutil.NewSelfSignedCACert(certutil.Config{CommonName: string(track)}, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old[track.TrustFile()] = pem.EncodeToMemory(&pem.Block{Type: certutil.CertificateBlockType, Bytes: cert.Raw})
+	}
+
+	return old
+}
+
+// kube-controller-manager rejects a --cluster-signing-cert-file with more than one certificate, so the signer files of
+// every stage must hold exactly one certificate matching the key that signs in that stage.
+func TestControllerManagerSigningFilesHoldSingleCertificate(t *testing.T) {
+	old := testOldCAMaterial(t)
+
+	current, err := certificate.GenerateRotationMaterial(old, certificate.AllRotationTracks(), 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// the rotation directory holds the old and new material as written by prepare
+	rotationDir := map[string][]byte{}
+	for _, f := range []string{certificate.KubernetesCACertPath, certificate.KubernetesCAKeyPath} {
+		rotationDir[certificate.RotationOldPath(f)] = old[f]
+		rotationDir[certificate.RotationNewPath(f)] = current[f]
+	}
+
+	onDisk := func(desired map[string][]byte, file string) []byte {
+		if buf, ok := rotationDir[file]; ok {
+			return buf
+		}
+
+		return desired[file]
+	}
+
+	stages := map[string]certificate.RotationStage{
+		"trust-both": certificate.RotationStageTrustBoth,
+		"switched":   certificate.RotationStageSwitched,
+		"final":      certificate.RotationStageFinal,
+		"reverted":   certificate.RotationStageReverted,
+	}
+
+	for name, stage := range stages {
+		t.Run(name, func(t *testing.T) {
+			desired, err := certificate.DesiredRotationFiles(old, current, certificate.AllRotationTracks(), stage)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			certFile, keyFile, _ := controllerManagerSigningFiles(stage)
+			certPEM, keyPEM := onDisk(desired, certFile), onDisk(desired, keyFile)
+
+			certs, err := certutil.ParseCertsPEM(certPEM)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(certs) != 1 {
+				t.Fatalf("%s holds %d certificates, want 1", certFile, len(certs))
+			}
+
+			if _, err := tls.X509KeyPair(certPEM, keyPEM); err != nil {
+				t.Fatalf("%s does not match %s: %v", certFile, keyFile, err)
+			}
+
+			if keyFile != certificate.KubernetesCAKeyPath && string(keyPEM) != string(desired[certificate.KubernetesCAKeyPath]) {
+				t.Errorf("signer key %s differs from ca.key of the stage", keyFile)
+			}
+		})
+	}
+}

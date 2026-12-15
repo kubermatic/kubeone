@@ -42,7 +42,9 @@ type Cluster struct {
 	AuthenticationConfigEnabled bool
 	// KubeProxyMode is the mode from the live kube-proxy ConfigMap, empty if the ConfigMap doesn't exist
 	KubeProxyMode string
-	Lock          sync.Mutex
+	// PKIRotationInProgress is true while `kubeone certificates rotate-ca` has not finished or been aborted
+	PKIRotationInProgress bool
+	Lock                  sync.Mutex
 }
 
 type EncryptionConfiguration struct {

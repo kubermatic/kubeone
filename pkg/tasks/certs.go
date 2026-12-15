@@ -42,6 +42,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
 	certificatesv1client "k8s.io/client-go/kubernetes/typed/certificates/v1"
+	certutil "k8s.io/client-go/util/cert"
 )
 
 const (
@@ -58,6 +59,13 @@ var allowedUsages = []certificatesv1.KeyUsage{
 }
 
 func renewControlPlaneCerts(s *state.State) error {
+	if s.LiveCluster.PKIRotationInProgress {
+		s.Logger.Warn("Your control-plane certificates are about to expire in less then 90 days")
+		s.Logger.Warn("Not renewing them while a PKI rotation is in progress, finish it with `kubeone certificates rotate-ca`")
+
+		return nil
+	}
+
 	if !s.ForceUpgrade {
 		s.Logger.Warn("Your control-plane certificates are about to expire in less then 90 days")
 		s.Logger.Warn("To renew them without changing kubernetes version run `kubeone apply --force-upgrade`")
@@ -87,23 +95,20 @@ func renewControlPlaneCerts(s *state.State) error {
 	return kubeconfig.BuildKubernetesClientset(s)
 }
 
-func fetchCert(virtfs fs.FS, filename string) (*x509.Certificate, error) {
+// fetchCerts returns the certificates in the file. CA files hold a bundle of several certificates while a PKI rotation
+// is in progress.
+func fetchCerts(virtfs fs.FS, filename string) ([]*x509.Certificate, error) {
 	buf, err := fs.ReadFile(virtfs, filename)
 	if err != nil {
 		return nil, err
 	}
 
-	pemBlock, rest := pem.Decode(buf)
-	if len(rest) != 0 {
-		return nil, fail.Runtime(fmt.Errorf("returned non-zero rest"), "PEM decoding %q certificate", filename)
-	}
-
-	cert, err := x509.ParseCertificate(pemBlock.Bytes)
+	certs, err := certutil.ParseCertsPEM(buf)
 	if err != nil {
-		return nil, fail.Runtime(err, "parsing %q certificate", filename)
+		return nil, fail.Runtime(err, "parsing %q certificates", filename)
 	}
 
-	return cert, nil
+	return certs, nil
 }
 
 func timeBefore(t1, t2 time.Time) bool {
@@ -134,13 +139,15 @@ func earliestCertExpiry(conn executor.Interface) (time.Time, error) {
 
 	virtfs := executorfs.New(conn)
 	for _, certName := range certsToCheck {
-		cert, err := fetchCert(virtfs, certName)
+		certs, err := fetchCerts(virtfs, certName)
 		if err != nil {
 			return earliestCertExpirationTime, err
 		}
 
-		if timeBefore(cert.NotAfter, earliestCertExpirationTime) {
-			earliestCertExpirationTime = cert.NotAfter
+		for _, cert := range certs {
+			if timeBefore(cert.NotAfter, earliestCertExpirationTime) {
+				earliestCertExpirationTime = cert.NotAfter
+			}
 		}
 	}
 

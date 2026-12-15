@@ -179,7 +179,9 @@ func newAddonsApplier(s *state.State) (*applier, error) {
 			"MachineControllerWebhookKey":  mcCertsMap[resources.TLSKeyName],
 			"MetricsServerCert":            msCertsMap[resources.TLSCertName],
 			"MetricsServerKey":             msCertsMap[resources.TLSKeyName],
-			"KubernetesCA":                 mcCertsMap[resources.KubernetesCACertName],
+			// The whole CA file, not only the signing certificate: during a PKI rotation it is a bundle of the old
+			// and the new CA, and webhook clients have to trust both.
+			"KubernetesCA": string(s.Configuration.KubernetesPKI[certificate.KubernetesCACertPath]),
 		},
 		Credentials:                         creds,
 		CustomCredentials:                   customCreds,
