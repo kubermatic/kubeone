@@ -1,3 +1,18 @@
+# [v1.13.9](https://github.com/kubermatic/kubeone/releases/tag/v1.13.9) - 2026-12-15
+
+## Changelog since v1.13.8
+
+## Changes by Kind
+
+### Bugfixes or Regression
+
+- Update golang.org/x/net v0.60.0 (#[4254](https://github.com/kubermatic/kubeone/pull/4254)), [@kron4eg](https://github.com/kron4eg))
+- Update vulnerable golang.org/x/net, github.com/klauspost/compress and go.opentelemetry.io/otel (#[4364](https://github.com/kubermatic/kubeone/pull/4364)), [@kron4eg](https://github.com/kron4eg))
+
+### Updates
+
+- Update Calico v3.31.7 (#[4366](https://github.com/kubermatic/kubeone/pull/4366)), [@kron4eg](https://github.com/kron4eg))
+
 # [v1.13.8](https://github.com/kubermatic/kubeone/releases/tag/v1.13.8) - 2026-10-06
 
 ## Changelog since v1.13.7
