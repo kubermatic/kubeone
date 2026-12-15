@@ -1,3 +1,14 @@
+# [v1.15.2](https://github.com/kubermatic/kubeone/releases/tag/v1.15.2) - 2026-12-15
+
+## Changelog since v1.15.1
+
+## Changes by Kind
+
+### Bug or Regression
+
+- Update vulnerable golang.org/x/net to v0.64.0 (#[4362](https://github.com/kubermatic/kubeone/pull/4362)), [@kron4eg](https://github.com/kron4eg))
+- Fix backup file existence check in initBackup function (#[4357](https://github.com/kubermatic/kubeone/pull/4357)), [@kron4eg](https://github.com/kron4eg))
+
 # [v1.15.1](https://github.com/kubermatic/kubeone/releases/tag/v1.15.1) - 2026-11-26
 
 ## Changelog since v1.15.0
