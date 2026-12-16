@@ -857,7 +857,7 @@ func (r *pkiRotation) preflightSwitchSigners(s *state.State) error {
 	}
 
 	if r.rollsMachineDeployments(s) {
-		if err := preflightMachinesCreatedAfter(s, r.status.TrustBothAt, r.opts.Force); err != nil {
+		if err := preflightMachinesRolled(s, PKIRotationPhaseTrustBoth, r.opts.Force); err != nil {
 			return err
 		}
 	}
@@ -1038,5 +1038,5 @@ func (r *pkiRotation) preflightAbortFinish(s *state.State) error {
 		return nil
 	}
 
-	return preflightMachinesCreatedAfter(s, r.status.AbortStartedAt, r.opts.Force)
+	return preflightMachinesRolled(s, PKIRotationPhaseAbortRevertSigner, r.opts.Force)
 }

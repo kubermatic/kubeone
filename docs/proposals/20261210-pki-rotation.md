@@ -178,7 +178,11 @@ the new CA.
 Preflight checks:
 
 - All nodes are Ready.
-- Every Machine was created after `trust-both` completed, so the MachineDeployments finished rolling.
+- Every Machine belongs to the rollout that `trust-both` started, so the MachineDeployments finished rolling.
+  machine-controller copies the MachineSet template annotations to its Machines, so a Machine of the new revision
+  carries the same `kubeone.k8c.io/pki-rotation` value as its MachineDeployment template. The check compares these
+  values and does not use timestamps. machine-controller creates the new Machines right after the patch, before
+  `trust-both` is recorded as completed, and `creationTimestamp` has only one-second resolution.
 - Every running pod started after the bundle was published (mirror pods excluded).
 
 `--force` skips the last two checks.
@@ -234,7 +238,7 @@ Steps:
      - Re-issue the kubelet client and serving certificates with the old CA.
      - Roll the MachineDeployments. Dynamic workers rolled in `trust-both` hold certificates signed by the new CA,
        which stop working once the new CA is no longer trusted.
-  2. `abort-finish`: once every Machine was created after the abort started:
+  2. `abort-finish`: once every Machine belongs to the `abort-revert-signer` rollout (same annotation check):
      - Write the old material on all nodes and restore `cluster-info`, `kube-root-ca.crt` and the webhook addons.
      - Remove the stored material and the status.
 
