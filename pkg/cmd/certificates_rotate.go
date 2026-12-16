@@ -26,6 +26,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	"k8c.io/kubeone/pkg/certificate"
 	"k8c.io/kubeone/pkg/confirmation"
 	"k8c.io/kubeone/pkg/fail"
@@ -38,6 +39,7 @@ type rotateCAOpts struct {
 	AutoApprove            bool          `longflag:"auto-approve" shortflag:"y"`
 	BackupFile             string        `longflag:"backup" shortflag:"b"`
 	Tracks                 []string      `longflag:"tracks"`
+	EncryptionAlgorithm    string        `longflag:"encryption-algorithm"`
 	Abort                  bool          `longflag:"abort"`
 	MinTokenAge            time.Duration `longflag:"min-token-age"`
 	RegenerateLegacyTokens bool          `longflag:"regenerate-legacy-tokens"`
@@ -79,6 +81,19 @@ func (opts *rotateCAOpts) tracks() ([]certificate.RotationTrack, error) {
 	return tracks, nil
 }
 
+func (opts *rotateCAOpts) encryptionAlgorithm() (kubeadmv1beta4.EncryptionAlgorithmType, error) {
+	if opts.EncryptionAlgorithm == "" {
+		return "", nil
+	}
+
+	alg := kubeadmv1beta4.EncryptionAlgorithmType(opts.EncryptionAlgorithm)
+	if !slices.Contains(certificate.EncryptionAlgorithms(), alg) {
+		return "", fail.ConfigValidation(fmt.Errorf("unsupported --encryption-algorithm %q, must be one of %v", alg, certificate.EncryptionAlgorithms()))
+	}
+
+	return alg, nil
+}
+
 func certificatesRotateCACmd(rootFlags *pflag.FlagSet) *cobra.Command {
 	opts := &rotateCAOpts{}
 
@@ -109,9 +124,17 @@ func certificatesRotateCACmd(rootFlags *pflag.FlagSet) *cobra.Command {
 
 			A backup (--backup) is required for every phase. Upgrades and certificate renewals are refused while a
 			rotation is in progress.
+
+			By default the new keys use the same algorithm and size as the old ones. --encryption-algorithm moves the
+			cluster to another algorithm, for example clusters created with RSA keys to ECDSA-P384, the default for
+			new clusters. switch-signers then re-issues all kubeadm certificates with keys of that algorithm, and
+			later "kubeone apply" runs keep using it.
 		`),
 		Example: heredoc.Doc(`
 			kubeone certificates rotate-ca -m kubeone.yaml -t tf.json --backup pki-prepare.tar.gz
+
+			# rotate and migrate the keys to ECDSA P-384
+			kubeone certificates rotate-ca -m kubeone.yaml -t tf.json --backup pki-prepare.tar.gz --encryption-algorithm ECDSA-P384
 		`),
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -131,6 +154,8 @@ func certificatesRotateCACmd(rootFlags *pflag.FlagSet) *cobra.Command {
 		"path to where the PKI backup .tar.gz file should be placed (required)")
 	cmd.Flags().StringSliceVar(&opts.Tracks, longFlagName(opts, "Tracks"), allTracks,
 		"what to rotate, used by the prepare phase only")
+	cmd.Flags().StringVar(&opts.EncryptionAlgorithm, longFlagName(opts, "EncryptionAlgorithm"), "",
+		fmt.Sprintf("key algorithm of the new material, one of %v; empty keeps the current algorithm. Used by the prepare phase only", certificate.EncryptionAlgorithms()))
 	cmd.Flags().BoolVar(&opts.Abort, longFlagName(opts, "Abort"), false, "abort the rotation (only before switch-signers)")
 	cmd.Flags().DurationVar(&opts.MinTokenAge, longFlagName(opts, "MinTokenAge"), time.Hour,
 		"minimum time between switch-signers and finalize, so ServiceAccount tokens are re-issued")
@@ -146,6 +171,11 @@ func certificatesRotateCACmd(rootFlags *pflag.FlagSet) *cobra.Command {
 
 func runRotateCA(opts *rotateCAOpts, tracksChanged bool) error {
 	tracks, err := opts.tracks()
+	if err != nil {
+		return err
+	}
+
+	alg, err := opts.encryptionAlgorithm()
 	if err != nil {
 		return err
 	}
@@ -181,13 +211,35 @@ func runRotateCA(opts *rotateCAOpts, tracksChanged bool) error {
 		s.Logger.Warnf("Ignoring --tracks, the rotation in progress uses the tracks selected at prepare: %v", status.Tracks)
 	}
 
+	if status != nil && alg != "" && alg != status.EncryptionAlgorithm {
+		s.Logger.Warnf("Ignoring --encryption-algorithm, the rotation in progress uses the algorithm selected at prepare: %q", status.EncryptionAlgorithm)
+	}
+
+	if status == nil && alg != "" && !slices.Contains(tracks, certificate.RotationTrackCA) {
+		s.Logger.Warnf("--encryption-algorithm is set but the %q track is not rotated, kubeadm keeps issuing %s keys signed by the cluster CA",
+			certificate.RotationTrackCA, s.LiveCluster.EncryptionAlgorithm())
+	}
+
 	tasksToRun := tasks.WithPKIRotation(status, phase, tasks.PKIRotationOptions{
 		Tracks:                 tracks,
+		EncryptionAlgorithm:    alg,
 		MinTokenAge:            opts.MinTokenAge,
 		RegenerateLegacyTokens: opts.RegenerateLegacyTokens,
 		RestartWorkloads:       opts.RestartWorkloads,
 		Force:                  opts.Force,
 	})
+
+	if phase == tasks.PKIRotationPhasePrepare {
+		newAlg := alg
+		if status != nil {
+			newAlg = status.EncryptionAlgorithm
+		}
+		if newAlg == "" {
+			fmt.Println("The new keys use the same algorithm and size as the current ones.")
+		} else {
+			fmt.Printf("The new keys use the %s algorithm.\n", newAlg)
+		}
+	}
 
 	fmt.Printf("PKI rotation phase %q will run the following actions:\n", phase)
 	for _, op := range tasksToRun.Descriptions(s) {

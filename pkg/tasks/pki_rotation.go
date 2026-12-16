@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 	"k8c.io/kubeone/pkg/certificate"
 	"k8c.io/kubeone/pkg/executor"
@@ -63,6 +64,7 @@ const (
 	pkiRotationKeySwitchedAt        = "switchedAt"
 	pkiRotationKeyAbortStartedAt    = "abortStartedAt"
 	pkiRotationKeyFingerprintPrefix = "fingerprint-"
+	pkiRotationKeyEncryptionAlgo    = "encryptionAlgorithm"
 )
 
 // PKIRotationStatus is the progress of a PKI rotation, stored in the kube-system/kubeone-pki-rotation ConfigMap.
@@ -72,6 +74,8 @@ type PKIRotationStatus struct {
 	// InProgress is the phase that was started but not completed, empty if none.
 	InProgress PKIRotationPhase
 	Tracks     []certificate.RotationTrack
+	// EncryptionAlgorithm is the key algorithm of the new material, empty to keep the algorithm of the old material.
+	EncryptionAlgorithm kubeadmv1beta4.EncryptionAlgorithmType
 
 	PreparedAt        time.Time
 	TrustBothAt       time.Time
@@ -93,7 +97,10 @@ func (st *PKIRotationStatus) caTracks() bool {
 // PKIRotationOptions are the user options of `kubeone certificates rotate-ca`.
 type PKIRotationOptions struct {
 	// Tracks are used only by the prepare phase; later phases use the tracks stored in the status.
-	Tracks                 []certificate.RotationTrack
+	Tracks []certificate.RotationTrack
+	// EncryptionAlgorithm is used only by the prepare phase; later phases use the algorithm stored in the status.
+	// Empty keeps the key algorithm of the old material.
+	EncryptionAlgorithm    kubeadmv1beta4.EncryptionAlgorithmType
 	MinTokenAge            time.Duration
 	RegenerateLegacyTokens bool
 	RestartWorkloads       bool
@@ -179,9 +186,10 @@ func LoadPKIRotationStatus(s *state.State) (*PKIRotationStatus, error) {
 
 func pkiRotationStatusFromConfigMap(cm *corev1.ConfigMap) (*PKIRotationStatus, error) {
 	st := &PKIRotationStatus{
-		Phase:        PKIRotationPhase(cm.Data[pkiRotationKeyPhase]),
-		InProgress:   PKIRotationPhase(cm.Data[pkiRotationKeyInProgress]),
-		Fingerprints: map[certificate.RotationTrack]string{},
+		Phase:               PKIRotationPhase(cm.Data[pkiRotationKeyPhase]),
+		InProgress:          PKIRotationPhase(cm.Data[pkiRotationKeyInProgress]),
+		EncryptionAlgorithm: kubeadmv1beta4.EncryptionAlgorithmType(cm.Data[pkiRotationKeyEncryptionAlgo]),
+		Fingerprints:        map[certificate.RotationTrack]string{},
 	}
 
 	for name := range strings.SplitSeq(cm.Data[pkiRotationKeyTracks], ",") {
@@ -226,6 +234,10 @@ func (st *PKIRotationStatus) configMapData() map[string]string {
 		pkiRotationKeyPhase:      string(st.Phase),
 		pkiRotationKeyInProgress: string(st.InProgress),
 		pkiRotationKeyTracks:     strings.Join(tracks, ","),
+	}
+
+	if st.EncryptionAlgorithm != "" {
+		data[pkiRotationKeyEncryptionAlgo] = string(st.EncryptionAlgorithm)
 	}
 
 	for key, t := range map[string]time.Time{
@@ -303,7 +315,11 @@ type pkiRotation struct {
 // WithPKIRotation returns the tasks of the given phase. status is nil when no rotation is in progress.
 func WithPKIRotation(status *PKIRotationStatus, phase PKIRotationPhase, opts PKIRotationOptions) Tasks {
 	if status == nil {
-		status = &PKIRotationStatus{Tracks: opts.Tracks, Fingerprints: map[certificate.RotationTrack]string{}}
+		status = &PKIRotationStatus{
+			Tracks:              opts.Tracks,
+			EncryptionAlgorithm: opts.EncryptionAlgorithm,
+			Fingerprints:        map[certificate.RotationTrack]string{},
+		}
 	}
 
 	r := &pkiRotation{
@@ -455,7 +471,7 @@ func (r *pkiRotation) generateMaterial(s *state.State) error {
 			validity = p.Duration
 		}
 
-		generated, err := certificate.GenerateRotationMaterial(r.old, r.status.Tracks, validity)
+		generated, err := certificate.GenerateRotationMaterial(r.old, r.status.Tracks, validity, r.status.EncryptionAlgorithm)
 		if err != nil {
 			return err
 		}
@@ -632,6 +648,12 @@ func (r *pkiRotation) rollControlPlane(stage certificate.RotationStage, renew bo
 
 		signerCert, signerKey, signerIsCAFile := controllerManagerSigningFiles(stage)
 
+		if renew && r.status.has(certificate.RotationTrackCA) {
+			if err := r.setKubeadmEncryptionAlgorithm(s); err != nil {
+				return err
+			}
+		}
+
 		return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
 			// kube-controller-manager refuses to start when its signing certificate file holds more than one
 			// certificate, so it must never point at ca.crt while ca.crt is a bundle: move it off ca.crt before
@@ -675,6 +697,19 @@ func (r *pkiRotation) rollControlPlane(stage certificate.RotationStage, renew bo
 			return restartKubeletOnNode(s)
 		}, state.RunSequentially)
 	}
+}
+
+// setKubeadmEncryptionAlgorithm makes kubeadm generate keys of the new CA's algorithm when it renews the leaf
+// certificates and kubeconfigs. The kubeadm-config ConfigMap is left alone when it already holds that algorithm.
+func (r *pkiRotation) setKubeadmEncryptionAlgorithm(s *state.State) error {
+	alg, err := certificate.EncryptionAlgorithmFromCertPEM(r.current[certificate.KubernetesCACertPath])
+	if err != nil {
+		return fail.Runtime(err, "detecting the key algorithm of the new cluster CA")
+	}
+
+	s.Logger.Infof("Setting kubeadm encryptionAlgorithm to %s...", alg)
+
+	return setKubeadmEncryptionAlgorithm(s, alg)
 }
 
 func (r *pkiRotation) updateStaticWorkers(stage certificate.RotationStage) func(*state.State) error {

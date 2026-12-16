@@ -2,7 +2,7 @@
 
 **Status:** **Draft**
 **Created:** 2026-12-10
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-16
 **Author:** Artiom Diomin ([@kron4eg](https://github.com/kron4eg))
 
 ## Abstract
@@ -80,6 +80,7 @@ Secret-based tokens are never refreshed, so they have to be regenerated explicit
 
 ```
 kubeone certificates rotate-ca --backup <file> [--tracks=ca,front-proxy-ca,etcd-ca,sa-key]
+                               [--encryption-algorithm=ECDSA-P384]
                                [--abort] [--min-token-age=1h] [--regenerate-legacy-tokens]
                                [--restart-workloads] [--force] [--auto-approve]
 ```
@@ -129,8 +130,9 @@ directly. `switch-signers` and abort point them back at `ca.{crt,key}`.
 
 #### 1. `prepare`
 
-- Generate the new CAs and the new SA key pair. Each new key uses the same algorithm and size as the current one,
-  and each new CA copies the subject of the old one. CA validity comes from
+- Generate the new CAs and the new SA key pair. By default each new key uses the same algorithm and size as the
+  current one. `--encryption-algorithm` picks another one instead (see
+  [Key algorithm migration](#key-algorithm-migration)). Each new CA copies the subject of the old one. CA validity comes from
   `CertificateAuthority.CACertificateValidityPeriod` (default 10 years).
 - Store the old and new material on every control plane node and in the backup.
 - No component changes.
@@ -237,6 +239,34 @@ Steps:
      - Remove the stored material and the status.
 
      Dynamic workers keep trusting the CA bundle until they are replaced; the new CA key is deleted from the nodes.
+
+### Key algorithm migration
+
+New clusters use ECDSA P-384 keys: KubeOne sets the kubeadm `ClusterConfiguration.encryptionAlgorithm` to
+`ECDSA-P384`. Clusters created by older releases use RSA-2048, the kubeadm default. They keep that algorithm until the
+operator migrates them with this command.
+
+- `kubeone apply` probes the algorithm of the active cluster CA, which is the first certificate in
+  `/etc/kubernetes/pki/ca.crt`, on the leader (`LiveCluster.EncryptionAlgorithm()`) and renders it into the kubeadm
+  configuration. A cluster without an initialized control plane node gets `ECDSA-P384`. If the CA key type is one
+  kubeadm can't generate, the field is left unset and KubeOne logs a warning. The value ends up in the `kubeadm-config`
+  ConfigMap. `kubeadm certs renew`, `kubeadm upgrade` and control plane joins read it from there and create new keys
+  for leaf certificates and kubeconfigs with that algorithm. Without the probe, the first `apply` on an RSA cluster
+  would silently re-key its leaf certificates to ECDSA under the RSA CA.
+- `--encryption-algorithm` (`RSA-2048`, `RSA-3072`, `RSA-4096`, `ECDSA-P256` or `ECDSA-P384`) is used by `prepare`
+  only and recorded in the status ConfigMap. All selected tracks get new keys of that algorithm, including `sa-key`.
+  The API server accepts RSA and ECDSA public keys side by side in `sa.pub`.
+- In `switch-signers`, before the first `kubeadm certs renew all`, KubeOne sets `encryptionAlgorithm` in the
+  `kubeadm-config` ConfigMap to the algorithm of the new cluster CA. The renewal then re-keys all leaf certificates and
+  kubeconfigs. The kubelet client certificates that KubeOne issues use the algorithm of the signing CA. Abort is only
+  possible before `switch-signers`, so the ConfigMap never has to be reverted.
+- From `switch-signers` on, the new CA is the first certificate in `ca.crt`, so later `kubeone apply` runs detect the
+  new algorithm and keep it.
+- The kubeadm algorithm follows the `ca` track. If `--encryption-algorithm` is set without the `ca` track, the other
+  tracks change algorithm but kubeadm keeps issuing leaf keys of the cluster CA's algorithm. KubeOne warns about this.
+- The serving certificates KubeOne issues for webhooks and the client certificates from `kubeone kubeconfig generate`
+  always use ECDSA P-384, whatever the CA algorithm is. A certificate signed by a CA with another key type is valid
+  X.509.
 
 ### Interaction with other commands
 

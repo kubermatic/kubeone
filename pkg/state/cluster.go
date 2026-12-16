@@ -24,6 +24,7 @@ import (
 	"github.com/Masterminds/semver/v3"
 	"go.uber.org/multierr"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 	"k8c.io/kubeone/pkg/fail"
 
@@ -65,6 +66,10 @@ type Host struct {
 	Etcd      ContainerStatus
 
 	EarliestCertExpiry time.Time
+
+	// CAEncryptionAlgorithm is the key algorithm of the active cluster CA (the first certificate in ca.crt) on the CP
+	// node. Empty if the CA was not probed or its key type is not one kubeadm supports.
+	CAEncryptionAlgorithm kubeadmv1beta4.EncryptionAlgorithmType
 
 	// AuthenticationConfigChecksum is the sha256 checksum of the AuthenticationConfiguration file on the CP node.
 	// Empty if the file doesn't exist.
@@ -161,6 +166,37 @@ func (c *Cluster) InspectKernelVersions() error {
 	}
 
 	return multierr.Combine(hostErrors...)
+}
+
+// DefaultEncryptionAlgorithm is the key algorithm of new clusters.
+const DefaultEncryptionAlgorithm = kubeadmv1beta4.EncryptionAlgorithmECDSAP384
+
+// EncryptionAlgorithm returns the key algorithm kubeadm should use for new keys. Existing clusters keep the algorithm
+// of their cluster CA, as probed on the leader or else on the first initialized control plane node; they only move to
+// another algorithm through `kubeone certificates rotate-ca --encryption-algorithm`. Clusters without an initialized
+// control plane node get DefaultEncryptionAlgorithm. An empty result means the CA key type is unknown, in which case
+// kubeadm falls back to its own default.
+func (c *Cluster) EncryptionAlgorithm() kubeadmv1beta4.EncryptionAlgorithmType {
+	var initialized *Host
+
+	for i := range c.ControlPlane {
+		host := &c.ControlPlane[i]
+		if !host.Initialized() {
+			continue
+		}
+		if host.Config != nil && host.Config.IsLeader {
+			return host.CAEncryptionAlgorithm
+		}
+		if initialized == nil {
+			initialized = host
+		}
+	}
+
+	if initialized == nil {
+		return DefaultEncryptionAlgorithm
+	}
+
+	return initialized.CAEncryptionAlgorithm
 }
 
 // IsProvisioned returns is the target cluster provisioned.

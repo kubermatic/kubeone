@@ -20,7 +20,6 @@ import (
 	"bytes"
 	"crypto"
 	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -34,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	"k8c.io/kubeone/pkg/fail"
 
 	"k8s.io/client-go/tools/clientcmd"
@@ -153,9 +153,9 @@ func rotationPath(kind, pkiFile string) string {
 }
 
 // GenerateRotationMaterial creates new trust material for the given tracks. old holds the current PKI files, keyed by
-// their path (see RotationTrack.Files). The new files use the same key algorithm and size as the old ones, and the new
-// CAs copy the subject of the old CAs. The result is keyed the same way as old.
-func GenerateRotationMaterial(old map[string][]byte, tracks []RotationTrack, caValidity time.Duration) (map[string][]byte, error) {
+// their path (see RotationTrack.Files). The new keys use alg, or the same key algorithm and size as the old ones when
+// alg is empty. The new CAs copy the subject of the old CAs. The result is keyed the same way as old.
+func GenerateRotationMaterial(old map[string][]byte, tracks []RotationTrack, caValidity time.Duration, alg kubeadmv1beta4.EncryptionAlgorithmType) (map[string][]byte, error) {
 	if caValidity <= 0 {
 		caValidity = defaultCAValidity
 	}
@@ -173,7 +173,12 @@ func GenerateRotationMaterial(old map[string][]byte, tracks []RotationTrack, caV
 			return nil, fail.Runtime(err, "parsing %s", track.SigningFile())
 		}
 
-		newKey, err := newKeyLike(oldKey)
+		var newKey crypto.Signer
+		if alg == "" {
+			newKey, err = newKeyLike(oldKey)
+		} else {
+			newKey, err = NewPrivateKeyWithAlgorithm(alg)
+		}
 		if err != nil {
 			return nil, fail.Runtime(err, "generating key for %s", track)
 		}
@@ -485,7 +490,8 @@ func NewKubeletClientCertificate(caPEM, caKeyPEM []byte, nodeName string, validi
 		return nil, fail.RuntimeError{Op: "parsing CA key", Err: fmt.Errorf("unsupported key type %T", caKeyAny)}
 	}
 
-	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	// the kubelet client key uses the same algorithm as the CA that signs it
+	key, err := newKeyLike(caKey)
 	if err != nil {
 		return nil, fail.Runtime(err, "generating kubelet client key")
 	}

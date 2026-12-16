@@ -22,8 +22,10 @@ import (
 	"testing"
 	"time"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	"k8c.io/kubeone/pkg/certificate"
 
+	corev1 "k8s.io/api/core/v1"
 	certutil "k8s.io/client-go/util/cert"
 	"k8s.io/client-go/util/keyutil"
 )
@@ -70,7 +72,7 @@ func testOldCAMaterial(t *testing.T) map[string][]byte {
 func TestControllerManagerSigningFilesHoldSingleCertificate(t *testing.T) {
 	old := testOldCAMaterial(t)
 
-	current, err := certificate.GenerateRotationMaterial(old, certificate.AllRotationTracks(), 24*time.Hour)
+	current, err := certificate.GenerateRotationMaterial(old, certificate.AllRotationTracks(), 24*time.Hour, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,5 +125,24 @@ func TestControllerManagerSigningFilesHoldSingleCertificate(t *testing.T) {
 				t.Errorf("signer key %s differs from ca.key of the stage", keyFile)
 			}
 		})
+	}
+}
+
+func TestPKIRotationStatusRoundTripEncryptionAlgorithm(t *testing.T) {
+	for _, alg := range []kubeadmv1beta4.EncryptionAlgorithmType{"", kubeadmv1beta4.EncryptionAlgorithmECDSAP384} {
+		st := &PKIRotationStatus{
+			Phase:               PKIRotationPhasePrepare,
+			Tracks:              certificate.AllRotationTracks(),
+			EncryptionAlgorithm: alg,
+			Fingerprints:        map[certificate.RotationTrack]string{},
+		}
+
+		got, err := pkiRotationStatusFromConfigMap(&corev1.ConfigMap{Data: st.configMapData()})
+		if err != nil {
+			t.Fatalf("pkiRotationStatusFromConfigMap() error = %v", err)
+		}
+		if got.EncryptionAlgorithm != alg {
+			t.Errorf("EncryptionAlgorithm = %q, want %q", got.EncryptionAlgorithm, alg)
+		}
 	}
 }

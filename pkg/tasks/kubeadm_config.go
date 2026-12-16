@@ -17,8 +17,10 @@ limitations under the License.
 package tasks
 
 import (
+	"errors"
 	"fmt"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 	"k8c.io/kubeone/pkg/executor"
 	"k8c.io/kubeone/pkg/fail"
@@ -31,6 +33,13 @@ import (
 	"k8s.io/client-go/util/retry"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/yaml"
+)
+
+const (
+	kubeadmConfigMapName                = "kubeadm-config"
+	kubeadmConfigMapClusterConfigKey    = "ClusterConfiguration"
+	kubeadmClusterConfigEncryptionField = "encryptionAlgorithm"
 )
 
 func determinePauseImage(s *state.State) error {
@@ -135,7 +144,7 @@ func updateKubeadmConfigMaps(s *state.State, kubeadmConfig *kubeadm.Config) erro
 	}
 
 	configMaps := []nameKeyValue{
-		{name: "kubeadm-config", key: "ClusterConfiguration", value: kubeadmConfig.ClusterConfiguration},
+		{name: kubeadmConfigMapName, key: kubeadmConfigMapClusterConfigKey, value: kubeadmConfig.ClusterConfiguration},
 		{name: "kubelet-config", key: "kubelet", value: kubeadmConfig.KubeletConfiguration},
 	}
 
@@ -175,4 +184,57 @@ func updateConfigMap(s *state.State, name, namespace, key, value string) error {
 	configMap.Data[key] = value
 
 	return s.DynamicClient.Update(s.Context, &configMap)
+}
+
+// setKubeadmEncryptionAlgorithm sets the encryption algorithm in the ClusterConfiguration stored in the
+// kube-system/kubeadm-config ConfigMap. `kubeadm certs renew` and `kubeadm upgrade` read it from there to generate
+// new keys.
+func setKubeadmEncryptionAlgorithm(s *state.State, alg kubeadmv1beta4.EncryptionAlgorithmType) error {
+	updateErr := retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		configMap := corev1.ConfigMap{}
+		objKey := client.ObjectKey{Name: kubeadmConfigMapName, Namespace: metav1.NamespaceSystem}
+
+		if err := s.DynamicClient.Get(s.Context, objKey, &configMap); err != nil {
+			return fmt.Errorf("getting %s/%s ConfigMap: %w", objKey.Namespace, objKey.Name, err)
+		}
+
+		updated, changed, err := setClusterConfigurationEncryptionAlgorithm(configMap.Data[kubeadmConfigMapClusterConfigKey], alg)
+		if err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+
+		configMap.Data[kubeadmConfigMapClusterConfigKey] = updated
+
+		return s.DynamicClient.Update(s.Context, &configMap)
+	})
+
+	return fail.KubeClient(updateErr, "setting encryptionAlgorithm in %s ConfigMap", kubeadmConfigMapName)
+}
+
+// setClusterConfigurationEncryptionAlgorithm sets encryptionAlgorithm in the ClusterConfiguration YAML. It edits a
+// generic map, so that fields this version of KubeOne does not know about are kept.
+func setClusterConfigurationEncryptionAlgorithm(clusterConfiguration string, alg kubeadmv1beta4.EncryptionAlgorithmType) (string, bool, error) {
+	obj := map[string]any{}
+	if err := yaml.Unmarshal([]byte(clusterConfiguration), &obj); err != nil {
+		return "", false, fail.Runtime(err, "parsing kubeadm ClusterConfiguration")
+	}
+	if len(obj) == 0 {
+		return "", false, fail.RuntimeError{Op: "parsing kubeadm ClusterConfiguration", Err: errors.New("ClusterConfiguration is empty")}
+	}
+
+	if current, _ := obj[kubeadmClusterConfigEncryptionField].(string); current == string(alg) {
+		return clusterConfiguration, false, nil
+	}
+
+	obj[kubeadmClusterConfigEncryptionField] = string(alg)
+
+	buf, err := yaml.Marshal(obj)
+	if err != nil {
+		return "", false, fail.Runtime(err, "encoding kubeadm ClusterConfiguration")
+	}
+
+	return string(buf), true, nil
 }

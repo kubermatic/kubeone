@@ -440,6 +440,8 @@ func investigateHost(s *state.State, node *kubeoneapi.HostConfig, conn executor.
 			return err
 		}
 
+		foundHost.CAEncryptionAlgorithm = caEncryptionAlgorithm(s, node, conn)
+
 		foundHost.AuthenticationConfigChecksum, err = authenticationConfigChecksum(conn)
 		if err != nil {
 			return err
