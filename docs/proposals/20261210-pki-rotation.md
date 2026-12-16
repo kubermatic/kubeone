@@ -244,6 +244,48 @@ Steps:
 
      Dynamic workers keep trusting the CA bundle until they are replaced; the new CA key is deleted from the nodes.
 
+#### Restore from backup
+
+`kubeone certificates ca-restore --from-backup <file> --backup <file>` restores the original PKI from any backup
+written by `rotate-ca`. That is the material from before the rotation: the `rotation/old` copy of each rotated track,
+and the live files for tracks the backup did not rotate. A backup written by `kubeone apply` works too. Before it
+changes anything, the command checks the backup:
+
+- Each original CA must be a single certificate that matches its key, and `sa.pub` must match `sa.key`.
+- The live `ca.crt` on the leader must contain either the original CA or the backup's new CA, so a backup of another
+  cluster is refused. `--force` skips this check.
+- The current PKI and rotation material are written to `--backup` first.
+
+There are two modes:
+
+- **Abort**: the API is reachable, a rotation is in progress, and `--abort` would be allowed (switch-signers has not
+  started). The command runs the abort phases with the material from the backup (`PKIRotationOptions.Material`).
+  `syncMaterial` then rewrites `/etc/kubernetes/pki/rotation` on all control plane nodes, so a missing or damaged
+  directory is repaired. As with `--abort`, this takes two invocations once trust-both was started.
+- **Emergency restore**: every other case. That is switch-signers or later, after finalize, with the status lost, or
+  with the API down. The restore runs the rotation backwards, with the original material as "old" and the material in
+  use as "new". The material in use is the leader's `rotation/new` copy while it belongs to the backup, and the live
+  entry that matches the live key otherwise. The restore goes through the same bundles as a rotation; restoring one
+  node straight to the original material would cut its etcd off from the peers that still use the new etcd CA.
+  1. If some control plane node doesn't trust the original material yet (after finalize), every node first trusts
+     both and keeps signing with the current material (`RotationStageSwitched`).
+  2. The nodes sign with the original material while still trusting both, and run `kubeadm certs renew all`
+     (`RotationStageTrustBoth`). Static workers get the bundle.
+  3. Once the control plane is back, the API is used again:
+     - re-issue the kubelet certificates with the original CA
+     - keep only the original material (`RotationStageReverted`)
+     - publish the CA and re-apply the webhook addons
+     - restart workloads in kube-system, or all namespaces with `--restart-workloads`
+     - check legacy tokens, regenerating them with `--regenerate-legacy-tokens`
+     - roll the MachineDeployments, then clean up
+
+  Steps 1 and 2 only need SSH, so the restore works with the API down. kubeadm falls back to its default
+  configuration when it can't read `kubeadm-config`. The restore runs in one invocation and is idempotent; if it
+  fails, run it again. While it runs, the status ConfigMap records `inProgress: ca-restore` whenever the API is
+  reachable. What breaks until it finishes:
+  - dynamic workers are NotReady until their MachineDeployment replaced them
+  - pods outside kube-system keep ServiceAccount tokens signed by the current key until they restart
+
 ### Key algorithm migration
 
 New clusters use ECDSA P-384 keys: KubeOne sets the kubeadm `ClusterConfiguration.encryptionAlgorithm` to
@@ -279,6 +321,8 @@ operator migrates them with this command.
     the static pod manifests, which would drop the kube-controller-manager signer override and the bundles in the
     kubeconfigs.
   - `kubeone certificates renew`.
+- While `ca-restore` runs, the status records `inProgress: ca-restore`. The guards above apply, and `rotate-ca` (also
+  with `--abort`) refuses until `ca-restore` was run again to completion.
 - The automatic renewal in `kubeone apply` (`renewControlPlaneCerts`) is skipped with a warning.
 - `kubeone apply` without an upgrade keeps working. Adding a control plane node copies the bundled files, as it copies
   the CA files today.

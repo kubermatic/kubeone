@@ -279,6 +279,8 @@ func rotateCANextStep(phase tasks.PKIRotationPhase, minTokenAge time.Duration) s
 		return "Once all MachineDeployments finished rolling, run the command again with --abort to finish the abort."
 	case tasks.PKIRotationPhaseFinalize, tasks.PKIRotationPhaseAbortFinish:
 		return "The PKI rotation is finished."
+	case tasks.PKIRotationPhaseRestore:
+		// run by `kubeone certificates ca-restore`, never chosen by rotate-ca
 	}
 
 	return ""
