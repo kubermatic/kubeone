@@ -55,32 +55,6 @@ func TestDefaultAdmissionControllers(t *testing.T) {
 		expected []string
 	}{
 		{
-			name:    "v135 includes NodeRestriction",
-			version: semver.MustParse("1.35.0"),
-			expected: []string{
-				"CertificateApproval",
-				"CertificateSigning",
-				"CertificateSubjectRestriction",
-				"DefaultIngressClass",
-				"DefaultStorageClass",
-				"DefaultTolerationSeconds",
-				"LimitRanger",
-				"MutatingAdmissionWebhook",
-				"NamespaceLifecycle",
-				"NodeRestriction",
-				"PersistentVolumeClaimResize",
-				"PodSecurity",
-				"Priority",
-				"ResourceQuota",
-				"RuntimeClass",
-				"ServiceAccount",
-				"StorageObjectInUseProtection",
-				"TaintNodesByCondition",
-				"ValidatingAdmissionPolicy",
-				"ValidatingAdmissionWebhook",
-			},
-		},
-		{
 			name:     "v136 includes NodeRestriction",
 			version:  semver.MustParse("1.36.0"),
 			expected: v136,
@@ -88,6 +62,11 @@ func TestDefaultAdmissionControllers(t *testing.T) {
 		{
 			name:     "v137 uses v136 list",
 			version:  semver.MustParse("1.37.0"),
+			expected: v136,
+		},
+		{
+			name:     "v138 uses v136 list",
+			version:  semver.MustParse("1.38.0"),
 			expected: v136,
 		},
 	}

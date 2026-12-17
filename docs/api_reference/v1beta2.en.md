@@ -1,6 +1,6 @@
 +++
 title = "v1beta2 API Reference"
-date = 2026-11-30T20:37:28+02:00
+date = 2026-12-17T15:51:45+02:00
 weight = 11
 +++
 ## v1beta2
@@ -730,7 +730,7 @@ HostConfig describes a single control plane or worker node.
 | bastionPrivateKeyFile | BastionPrivateKeyFile is path to the file with PRIVATE AND CLEANTEXT ssh key. Default value is \"\". | string | false |
 | hostname | Hostname is the hostname(1) of the host. Default value is populated at the runtime via running `hostname -f` command over ssh. | string | false |
 | isLeader | IsLeader indicates this host as a session leader. Default value is populated at the runtime. | bool | false |
-| taints | Taints are taints applied to nodes. Those taints are only applied when the node is being provisioned. If not provided (i.e. nil) for control plane nodes, it defaults to TaintEffectNoSchedule with key\n    node-role.kubernetes.io/control-plane\nExplicitly empty (i.e. []corev1.Taint{}) means no taints will be applied (this is default for worker nodes). | [][corev1.Taint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#taint-v1-core) | false |
+| taints | Taints are taints applied to nodes. Those taints are only applied when the node is being provisioned. If not provided (i.e. nil) for control plane nodes, it defaults to TaintEffectNoSchedule with key\n    node-role.kubernetes.io/control-plane\nExplicitly empty (i.e. []corev1.Taint{}) means no taints will be applied (this is default for worker nodes). | [][corev1.Taint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#taint-v1-core) | false |
 | noExternal | NoExternal leaves --cloud-provider=external out of the kubelet arguments of this host, so the node is not registered with the node.cloudprovider.kubernetes.io/uninitialized taint and doesn't wait for the cloud controller manager to initialize it. It's meant for hosts that don't exist at the cloud provider, e.g. bare-metal hosts in a hybrid cluster. It only has an effect if cloudProvider.external is enabled and it's valid only for static workers. No taint is added automatically, consider setting taints to keep workloads that depend on the cloud provider integration (e.g. CSI) away from such hosts. | bool | false |
 | labels | Labels to be used to apply (or remove, with minus symbol suffix, see more kubectl help label) labels to/from node | map[string]string | false |
 | annotations | Annotations to be used to apply (or remove, with minus symbol suffix, see more kubectl help annotate) annotations to/from node | map[string]string | false |
@@ -980,7 +980,7 @@ NFTables contains options to configure the nftables kube-proxy mode
 | ----- | ----------- | ------ | -------- |
 | labels |  | map[string]string | false |
 | annotations |  | map[string]string | false |
-| taints |  | [][corev1.Taint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#taint-v1-core) | false |
+| taints |  | [][corev1.Taint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#taint-v1-core) | false |
 
 [Back to Group](#v1beta2)
 
@@ -1131,7 +1131,7 @@ ProviderSpec describes a worker node
 | nodeAnnotations | NodeAnnotations set MachineDeployment.Spec.Template.Spec.ObjectMeta.Annotations as a way to annotate resulting Nodes | map[string]string | false |
 | machineObjectAnnotations | MachineObjectAnnotations set MachineDeployment.Spec.Template.Metadata.Annotations as a way to annotate resulting Machine objects. Those annotations are not propagated to Node objects. If you want to annotate resulting Nodes as well, see NodeAnnotations | map[string]string | false |
 | labels | Labels | map[string]string | false |
-| taints | Taints | [][corev1.Taint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#taint-v1-core) | false |
+| taints | Taints | [][corev1.Taint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#taint-v1-core) | false |
 | sshPublicKeys | SSHPublicKeys | []string | false |
 | operatingSystem | OperatingSystem | string | true |
 | operatingSystemSpec | OperatingSystemSpec | [json.RawMessage](https://golang.org/pkg/encoding/json/#RawMessage) | false |

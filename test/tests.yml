@@ -3,33 +3,6 @@
 ################
 
 - scenario: install_containerd_external
-  initVersion: v1.35
-  infrastructures:
-    - name: aws_default
-    - name: aws_ubuntu_previous_lts
-    - name: aws_arm64
-    - name: aws_flatcar
-    - name: aws_rhel
-    - name: aws_rockylinux
-    - name: azure_default
-    - name: azure_arm64
-    - name: azure_flatcar
-    - name: azure_rhel
-    - name: azure_rockylinux
-    - name: digitalocean_default
-    - name: digitalocean_rockylinux
-    - name: gce_default
-    - name: hetzner_default
-    - name: hetzner_arm64
-    - name: hetzner_rockylinux
-    - name: openstack_default
-    - name: openstack_flatcar
-    - name: openstack_rhel
-    - name: openstack_rockylinux
-    - name: vsphere_default
-    - name: vsphere_flatcar
-
-- scenario: install_containerd_external
   initVersion: v1.36
   infrastructures:
     - name: aws_default
@@ -58,6 +31,33 @@
 
 - scenario: install_containerd_external
   initVersion: v1.37
+  infrastructures:
+    - name: aws_default
+    - name: aws_ubuntu_previous_lts
+    - name: aws_arm64
+    - name: aws_flatcar
+    - name: aws_rhel
+    - name: aws_rockylinux
+    - name: azure_default
+    - name: azure_arm64
+    - name: azure_flatcar
+    - name: azure_rhel
+    - name: azure_rockylinux
+    - name: digitalocean_default
+    - name: digitalocean_rockylinux
+    - name: gce_default
+    - name: hetzner_default
+    - name: hetzner_arm64
+    - name: hetzner_rockylinux
+    - name: openstack_default
+    - name: openstack_flatcar
+    - name: openstack_rhel
+    - name: openstack_rockylinux
+    - name: vsphere_default
+    - name: vsphere_flatcar
+
+- scenario: install_containerd_external
+  initVersion: v1.38
   infrastructures:
     - name: aws_default
     - name: aws_ubuntu_previous_lts
@@ -88,8 +88,8 @@
 ###################
 
 - scenario: upgrade_containerd_external
-  initVersion: v1.35
-  upgradedVersion: v1.36
+  initVersion: v1.36
+  upgradedVersion: v1.37
   infrastructures:
     - name: aws_default_stable
     - name: aws_ubuntu_previous_lts
@@ -113,8 +113,8 @@
     - name: openstack_rockylinux
 
 - scenario: upgrade_containerd_external
-  initVersion: v1.36
-  upgradedVersion: v1.37
+  initVersion: v1.37
+  upgradedVersion: v1.38
   infrastructures:
     - name: aws_default_stable
     - name: aws_ubuntu_previous_lts
@@ -142,29 +142,6 @@
 ###########################
 
 - scenario: cilium_containerd_external
-  initVersion: v1.35
-  infrastructures:
-    - name: aws_default
-    - name: aws_flatcar
-    - name: aws_rhel
-    - name: aws_rockylinux
-    - name: azure_default
-    - name: azure_flatcar
-    - name: azure_rhel
-    - name: azure_rockylinux
-    - name: digitalocean_default
-    - name: digitalocean_rockylinux
-    - name: gce_default
-    - name: hetzner_default
-    - name: hetzner_rockylinux
-    - name: openstack_default
-    - name: openstack_flatcar
-    - name: openstack_rhel
-    - name: openstack_rockylinux
-    - name: vsphere_default
-    - name: vsphere_flatcar
-
-- scenario: cilium_containerd_external
   initVersion: v1.36
   infrastructures:
     - name: aws_default
@@ -210,8 +187,8 @@
     - name: vsphere_default
     - name: vsphere_flatcar
 
-- scenario: external_cni_flannel_helm_chart
-  initVersion: v1.35
+- scenario: cilium_containerd_external
+  initVersion: v1.38
   infrastructures:
     - name: aws_default
     - name: aws_flatcar
@@ -279,29 +256,28 @@
     - name: vsphere_default
     - name: vsphere_flatcar
 
-- scenario: upgrade_cilium_containerd_external
-  initVersion: v1.35
-  upgradedVersion: v1.36
+- scenario: external_cni_flannel_helm_chart
+  initVersion: v1.38
   infrastructures:
-    - name: aws_default_stable
-    - name: aws_flatcar_stable
-    - name: azure_default_stable
-    - name: azure_flatcar_stable
-    - name: digitalocean_default_stable
-    - name: gce_default_stable
-    - name: hetzner_default_stable
-    - name: openstack_default_stable
-    - name: openstack_flatcar_stable
-    - name: vsphere_default_stable
-    - name: vsphere_flatcar_stable
+    - name: aws_default
+    - name: aws_flatcar
     - name: aws_rhel
     - name: aws_rockylinux
+    - name: azure_default
+    - name: azure_flatcar
     - name: azure_rhel
     - name: azure_rockylinux
+    - name: digitalocean_default
     - name: digitalocean_rockylinux
+    - name: gce_default
+    - name: hetzner_default
     - name: hetzner_rockylinux
+    - name: openstack_default
+    - name: openstack_flatcar
     - name: openstack_rhel
     - name: openstack_rockylinux
+    - name: vsphere_default
+    - name: vsphere_flatcar
 
 - scenario: upgrade_cilium_containerd_external
   initVersion: v1.36
@@ -327,10 +303,29 @@
     - name: openstack_rhel
     - name: openstack_rockylinux
 
-- scenario: kube_proxy_ipvs_external
-  initVersion: v1.35
+- scenario: upgrade_cilium_containerd_external
+  initVersion: v1.37
+  upgradedVersion: v1.38
   infrastructures:
-    - name: aws_default
+    - name: aws_default_stable
+    - name: aws_flatcar_stable
+    - name: azure_default_stable
+    - name: azure_flatcar_stable
+    - name: digitalocean_default_stable
+    - name: gce_default_stable
+    - name: hetzner_default_stable
+    - name: openstack_default_stable
+    - name: openstack_flatcar_stable
+    - name: vsphere_default_stable
+    - name: vsphere_flatcar_stable
+    - name: aws_rhel
+    - name: aws_rockylinux
+    - name: azure_rhel
+    - name: azure_rockylinux
+    - name: digitalocean_rockylinux
+    - name: hetzner_rockylinux
+    - name: openstack_rhel
+    - name: openstack_rockylinux
 
 - scenario: kube_proxy_ipvs_external
   initVersion: v1.36
@@ -339,6 +334,11 @@
 
 - scenario: kube_proxy_ipvs_external
   initVersion: v1.37
+  infrastructures:
+    - name: aws_default
+
+- scenario: kube_proxy_ipvs_external
+  initVersion: v1.38
   infrastructures:
     - name: aws_default
 
@@ -347,16 +347,6 @@
 #########################
 
 - scenario: install_managed_cp
-  initVersion: v1.35
-  infrastructures:
-    - name: aws
-    - name: azure
-    - name: digitalocean
-    - name: gce
-    - name: hetzner
-    - name: openstack
-
-- scenario: install_managed_cp
   initVersion: v1.36
   infrastructures:
     - name: aws
@@ -368,6 +358,16 @@
 
 - scenario: install_managed_cp
   initVersion: v1.37
+  infrastructures:
+    - name: aws
+    - name: azure
+    - name: digitalocean
+    - name: gce
+    - name: hetzner
+    - name: openstack
+
+- scenario: install_managed_cp
+  initVersion: v1.38
   infrastructures:
     - name: aws
     - name: azure
@@ -381,16 +381,16 @@
 ####################
 
 - scenario: conformance_containerd_external
-  initVersion: v1.35
-  infrastructures:
-    - name: aws_long_timeout_default
-
-- scenario: conformance_containerd_external
   initVersion: v1.36
   infrastructures:
     - name: aws_long_timeout_default
 
 - scenario: conformance_containerd_external
   initVersion: v1.37
+  infrastructures:
+    - name: aws_long_timeout_default
+
+- scenario: conformance_containerd_external
+  initVersion: v1.38
   infrastructures:
     - name: aws_long_timeout_default
