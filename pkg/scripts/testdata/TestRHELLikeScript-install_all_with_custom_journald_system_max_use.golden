@@ -92,7 +92,7 @@ sudo yum-config-manager --add-repo=https://download.docker.com/linux/rhel/docker
 
 
 sudo yum versionlock delete containerd.io || true
-sudo yum install -y containerd.io-'2.2.*'
+sudo yum install -y containerd.io-'2.3.*'
 sudo yum versionlock add containerd.io
 
 

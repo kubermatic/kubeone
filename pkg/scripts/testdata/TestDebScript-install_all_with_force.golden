@@ -94,7 +94,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install \
 	--no-install-recommends \
 	--allow-downgrades \
 	-y \
-	containerd.io='2.2.*'
+	containerd.io='2.3.*'
 sudo apt-mark hold containerd.io
 
 

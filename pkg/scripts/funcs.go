@@ -82,5 +82,5 @@ var libraryTemplate = heredoc.Doc(`
 	`)
 
 const (
-	defaultContainerdVersion = "'2.2.*'"
+	defaultContainerdVersion = "'2.3.*'"
 )
