@@ -246,7 +246,7 @@ func baseResources() map[Resource]map[string]string {
 		Flannel:                 {"*": "docker.io/flannel/flannel:v0.24.4@sha256:b6b426436c5b221226033a90d77544243a2010692dcf6fa7dfe76f732256fd2e"},
 		MachineController:       {"*": "quay.io/kubermatic/machine-controller:d54db023cb7270ada5e1fc8a38de632a30530ebd@sha256:3448a570f36d43e7d501ecdeef51327f063a7b3f755c52dec45245289671728b"},
 		MetricsServer:           {"*": "registry.k8s.io/metrics-server/metrics-server:v0.9.0@sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"},
-		OperatingSystemManager:  {"*": "quay.io/kubermatic/operating-system-manager:381962f966480a4f9b760adff8e9dd9a1e364448@sha256:53dc6f8901d31f72b0de90797f7c21281c52011d30e6c4f451d74a602fa224a1"},
+		OperatingSystemManager:  {"*": "quay.io/kubermatic/operating-system-manager:d95684bfff179e99d23cfbb3be15dd9ab43dee5b@sha256:8f6413f655ea035ad39f7cdd1e8c63bb5191739559823c3205f4fa9186116570"},
 	}
 }
 
