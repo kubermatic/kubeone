@@ -20,18 +20,9 @@ import (
 	"strings"
 
 	"github.com/Masterminds/semver/v3"
-
-	"k8c.io/kubeone/pkg/semverutil"
 )
 
-var isV136Constraint = semverutil.MustParseConstraint(">= 1.36.0")
-
 // DefaultAdmissionControllers return list of default admission controllers for given kubernetes version
-func DefaultAdmissionControllers(v *semver.Version) string {
-	switch {
-	case isV136Constraint.Check(v):
-		return strings.Join(defaultAdmissionControllersv136, ",")
-	default:
-		return strings.Join(defaultAdmissionControllersv135, ",")
-	}
+func DefaultAdmissionControllers(_ *semver.Version) string {
+	return strings.Join(defaultAdmissionControllers, ",")
 }

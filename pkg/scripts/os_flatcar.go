@@ -164,13 +164,13 @@ func criToolsVersion(kubeVersion string) string {
 	kubeSemVer := semver.MustParse(kubeVersion)
 
 	switch kubeSemVer.Minor() {
-	case 35:
-		return "1.35.0"
 	case 36:
 		return "1.36.0"
 	case 37:
 		return "1.37.0"
+	case 38:
+		return "1.38.0"
 	default:
-		return "1.37.0"
+		return "1.38.0"
 	}
 }

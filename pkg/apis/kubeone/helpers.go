@@ -30,14 +30,11 @@ import (
 	"github.com/pkg/errors"
 
 	"k8c.io/kubeone/pkg/fail"
-	"k8c.io/kubeone/pkg/semverutil"
 )
 
 const (
 	credentialSecretName = "kube-system/kubeone-registry-credentials" //nolint:gosec
 )
-
-var postV136Constraint = semverutil.MustParseConstraint(">= 1.36")
 
 // Leader returns the first configured host. Only call this after
 // validating the cluster config to ensure a leader exists.
@@ -247,17 +244,11 @@ func (v VersionConfig) SandboxImage(imageRegistry func(string) string) (string, 
 }
 
 func SandboxImage(version, registry string) (string, error) {
-	kubeSemVer, err := semver.NewVersion(version)
-	if err != nil {
+	if _, err := semver.NewVersion(version); err != nil {
 		return "", fail.Config(err, "parsing kubernetes semver")
 	}
 
-	switch {
-	case postV136Constraint.Check(kubeSemVer):
-		return fmt.Sprintf("%s/pause:3.10.2", registry), nil
-	default:
-		return fmt.Sprintf("%s/pause:3.10.1", registry), nil
-	}
+	return fmt.Sprintf("%s/pause:3.10.2", registry), nil
 }
 
 // CloudProviderName returns name of the cloud provider

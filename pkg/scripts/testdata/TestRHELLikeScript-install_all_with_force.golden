@@ -92,7 +92,7 @@ sudo yum-config-manager --add-repo=https://download.docker.com/linux/rhel/docker
 
 
 sudo yum versionlock delete containerd.io || true
-sudo yum install -y containerd.io-'2.2.*'
+sudo yum install -y containerd.io-'2.3.*'
 sudo yum versionlock add containerd.io
 
 
@@ -113,7 +113,7 @@ address = "127.0.0.1:1338"
 [plugins."io.containerd.cri.v1.images"]
 discard_unpacked_layers = false
 [plugins."io.containerd.cri.v1.images".pinned_images]
-sandbox = "registry.k8s.io/pause:3.10.1"
+sandbox = "registry.k8s.io/pause:3.10.2"
 [plugins."io.containerd.cri.v1.images".registry]
 config_path = "/etc/containerd/certs.d"
 [plugins."io.containerd.cri.v1.runtime"]

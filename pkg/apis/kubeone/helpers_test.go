@@ -344,7 +344,7 @@ func TestSandboxImage(t *testing.T) {
 		expectError bool
 	}{
 		{
-			name:     "version >= 1.36 returns pause:3.10.2",
+			name:     "version 1.36 returns pause:3.10.2",
 			version:  "v1.36.0",
 			registry: "my.registry",
 			want:     "my.registry/pause:3.10.2",
@@ -356,10 +356,10 @@ func TestSandboxImage(t *testing.T) {
 			want:     "my.registry/pause:3.10.2",
 		},
 		{
-			name:     "version 1.35 returns pause:3.10.1",
-			version:  "1.35.5",
+			name:     "version 1.38 returns pause:3.10.2",
+			version:  "1.38.0",
 			registry: "example.com",
-			want:     "example.com/pause:3.10.1",
+			want:     "example.com/pause:3.10.2",
 		},
 		{
 			name:        "invalid version returns error",

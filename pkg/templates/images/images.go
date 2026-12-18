@@ -246,16 +246,15 @@ func baseResources() map[Resource]map[string]string {
 		Flannel:                 {"*": "docker.io/flannel/flannel:v0.24.4@sha256:b6b426436c5b221226033a90d77544243a2010692dcf6fa7dfe76f732256fd2e"},
 		MachineController:       {"*": "quay.io/kubermatic/machine-controller:d54db023cb7270ada5e1fc8a38de632a30530ebd@sha256:3448a570f36d43e7d501ecdeef51327f063a7b3f755c52dec45245289671728b"},
 		MetricsServer:           {"*": "registry.k8s.io/metrics-server/metrics-server:v0.9.0@sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"},
-		OperatingSystemManager:  {"*": "quay.io/kubermatic/operating-system-manager:381962f966480a4f9b760adff8e9dd9a1e364448@sha256:53dc6f8901d31f72b0de90797f7c21281c52011d30e6c4f451d74a602fa224a1"},
+		OperatingSystemManager:  {"*": "quay.io/kubermatic/operating-system-manager:d95684bfff179e99d23cfbb3be15dd9ab43dee5b@sha256:8f6413f655ea035ad39f7cdd1e8c63bb5191739559823c3205f4fa9186116570"},
 	}
 }
 
 func optionalResources() map[Resource]map[string]string {
 	return map[Resource]map[string]string{
 		AwsCCM: {
-			"1.35.x":   "registry.k8s.io/provider-aws/cloud-controller-manager:v1.35.2@sha256:5a5d4e5942ad078a184c12bf5435f8226ccb157ee15e9e1f87c183a4bf4b8f1a",
 			"1.36.x":   "registry.k8s.io/provider-aws/cloud-controller-manager:v1.36.1@sha256:bea2cdab2bf136f7fe69ca1767c9cda2b28a6470bf908bda299ec34764fd7ed4",
-			">=1.37.x": "registry.k8s.io/provider-aws/cloud-controller-manager:v1.37.0@sha256:af3cbf70e40471e334bacddb7f35bf7ade422bf2f23bc4b47513bea3f3ef1875",
+			">=1.37.x": "registry.k8s.io/provider-aws/cloud-controller-manager:v1.37.1@sha256:baa3b3b7c89d03da0174d12d0a845fcfd386982966451edced0b5b159141f71a",
 		},
 
 		CSISnapshotController:  {"*": "registry.k8s.io/sig-storage/snapshot-controller:v8.7.0@sha256:8511f417d0072efcd937aedd7cc79a937d5066e64ee17beb6097301c92742f19"},
@@ -274,14 +273,12 @@ func optionalResources() map[Resource]map[string]string {
 
 		// Azure CCM
 		AzureCCM: {
-			"1.35.x":    "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-controller-manager:v1.35.9@sha256:8add1bd1dfffda732bb8bc0b5bcaaae61e14c8983cce74dba7105b6988fd3625",
 			"1.36.x":    "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-controller-manager:v1.36.7@sha256:1a1fb615a2190f27ae92ae0ef3024bf631073a0d30fe015e6abcc35500f70344",
-			">= 1.37.x": "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-controller-manager:v1.37.0@sha256:ae5ea0d4d5266c117e28983e65281abf59cdf46854fcade32c08a15412606d80",
+			">= 1.37.x": "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-controller-manager:v1.37.6@sha256:95d26ec525187aaaf87863435972a350fb4531fa1235d2ef0d35139f951ff445",
 		},
 		AzureCNM: {
-			"1.35.x":    "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.35.9@sha256:745b4ccf7613e7cc89b97bd71611c08ee883f0e78c588d42c06d178ef58fc3cd",
 			"1.36.x":    "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.36.7@sha256:dfe3c003c318264374a7767bf2f68f94189ee1deb4f444843fd2425d9f13ea6a",
-			">= 1.37.x": "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.37.0@sha256:5eefaaf64e151096d863fe816d0ac3ef18d34242df54a40e6bc91f8014297cda",
+			">= 1.37.x": "mcr.microsoft.com/oss/v2/kubernetes/azure-cloud-node-manager:v1.37.6@sha256:e0e745266c5410bc262d21ca95da5a2dec6817965675b6eb56b44c95e45e98ed",
 		},
 
 		// AzureFile CSI driver
@@ -326,14 +323,12 @@ func optionalResources() map[Resource]map[string]string {
 
 		// OpenStack CCM
 		OpenstackCCM: {
-			"1.35.x":    "registry.k8s.io/provider-os/openstack-cloud-controller-manager:v1.35.0@sha256:f12e022d54753ac4023e212f3ac803ccebd84b3a9dc28e0cc961df9d9308645f",
 			"1.36.x":    "registry.k8s.io/provider-os/openstack-cloud-controller-manager:v1.36.0@sha256:e354e40db2d0726ae7c3e40543f1408b4baa6272d983df28775ec351b1e51613",
 			">= 1.37.x": "registry.k8s.io/provider-os/openstack-cloud-controller-manager:v1.37.1@sha256:5b1bf75c418ec59b61d6b817329b780a1004b891fca725a2b3898dc4e67b732f",
 		},
 
 		// OpenStack CSI
 		OpenstackCSI: {
-			"1.35.x":    "registry.k8s.io/provider-os/cinder-csi-plugin:v1.35.0@sha256:eb3b6d4408598503561873c22ebf5fd1dfc9fabcb93c8cfba4909aad8defa556",
 			"1.36.x":    "registry.k8s.io/provider-os/cinder-csi-plugin:v1.36.0@sha256:78adaeb154c73c25ba8ebccded98e96b0c993f9fd1cec7daaa5e5ae37de7fff9",
 			">= 1.37.x": "registry.k8s.io/provider-os/cinder-csi-plugin:v1.37.1@sha256:ad3832945f1eef2e0cfd1f7e12966d38d894c888dfa153fd34d9650710497a8e",
 		},
@@ -356,7 +351,6 @@ func optionalResources() map[Resource]map[string]string {
 
 		// vSphere CPI (A.K.A. CCM)
 		VsphereCCM: {
-			"1.35.x":    "registry.k8s.io/cloud-pv-vsphere/cloud-provider-vsphere:v1.35.1@sha256:fab194e856a6d0fa24b22c80c7e6c3e72e0ccc19dad87eae5ae9c23cefe85b79",
 			"1.36.x":    "registry.k8s.io/cloud-pv-vsphere/cloud-provider-vsphere:v1.36.0@sha256:c0f3933f69006683bed53a67976bbb9106d52b910727492a0bb04c9d6a0bb8ac",
 			">= 1.37.x": "registry.k8s.io/cloud-pv-vsphere/cloud-provider-vsphere:v1.37.0@sha256:df7f7380d12d1e26c08556769f6c778b8e7c282463eb972ea9c98bdb96dfa715",
 		},
@@ -415,9 +409,8 @@ func optionalResources() map[Resource]map[string]string {
 
 		// Cluster-autoscaler addon
 		ClusterAutoscaler: {
-			"1.35.x":    "registry.k8s.io/autoscaling/cluster-autoscaler:v1.35.2@sha256:aac369dc283927a623deb1af54696efcc722ae79255aa07788422e495bab887d",
 			"1.36.x":    "registry.k8s.io/autoscaling/cluster-autoscaler:v1.36.1@sha256:461388d03eb5b55db58941ee7a81d9a619dd15302b01cbab9f5a9946715994b4",
-			">= 1.37.x": "registry.k8s.io/autoscaling/cluster-autoscaler:v1.36.1@sha256:461388d03eb5b55db58941ee7a81d9a619dd15302b01cbab9f5a9946715994b4",
+			">= 1.37.x": "registry.k8s.io/autoscaling/cluster-autoscaler:v1.37.0@sha256:bad6629616b9544dc5e358ee030f6d1d4047192e484d2e15bffb0c9fcd90b949",
 		},
 
 		// CSI Vault Secret Provider

@@ -64,7 +64,7 @@ func TestValidateKubeOneCluster(t *testing.T) {
 					External: true,
 				},
 				Versions: kubeoneapi.VersionConfig{
-					Kubernetes: "1.35.0",
+					Kubernetes: "1.36.0",
 				},
 				MachineController: &kubeoneapi.MachineControllerConfig{
 					Deploy: true,
@@ -117,7 +117,7 @@ func TestValidateKubeOneCluster(t *testing.T) {
 					AWS: &kubeoneapi.AWSSpec{},
 				},
 				Versions: kubeoneapi.VersionConfig{
-					Kubernetes: "1.35.0",
+					Kubernetes: "1.36.0",
 				},
 				MachineController: &kubeoneapi.MachineControllerConfig{
 					Deploy: false,
@@ -170,7 +170,7 @@ func TestValidateKubeOneCluster(t *testing.T) {
 					AWS: &kubeoneapi.AWSSpec{},
 				},
 				Versions: kubeoneapi.VersionConfig{
-					Kubernetes: "1.35.0",
+					Kubernetes: "1.36.0",
 				},
 				MachineController: &kubeoneapi.MachineControllerConfig{
 					Deploy: true,
@@ -223,7 +223,7 @@ func TestValidateKubeOneCluster(t *testing.T) {
 					Vsphere: &kubeoneapi.VsphereSpec{},
 				},
 				Versions: kubeoneapi.VersionConfig{
-					Kubernetes: "1.35.0",
+					Kubernetes: "1.36.0",
 				},
 				MachineController: &kubeoneapi.MachineControllerConfig{
 					Deploy: true,
@@ -1013,9 +1013,9 @@ func TestValidateVersionConfig(t *testing.T) {
 		expectedError bool
 	}{
 		{
-			name: "valid version config (1.35.0)",
+			name: "valid version config (1.36.0)",
 			versionConfig: kubeoneapi.VersionConfig{
-				Kubernetes: "1.35.0",
+				Kubernetes: "1.36.0",
 			},
 			expectedError: false,
 		},
@@ -1027,9 +1027,23 @@ func TestValidateVersionConfig(t *testing.T) {
 			expectedError: false,
 		},
 		{
-			name: "invalid version config (1.38.0)",
+			name: "valid version config (1.38.0)",
 			versionConfig: kubeoneapi.VersionConfig{
 				Kubernetes: "1.38.0",
+			},
+			expectedError: false,
+		},
+		{
+			name: "invalid version config (1.39.0)",
+			versionConfig: kubeoneapi.VersionConfig{
+				Kubernetes: "1.39.0",
+			},
+			expectedError: true,
+		},
+		{
+			name: "invalid version config (1.35.0)",
+			versionConfig: kubeoneapi.VersionConfig{
+				Kubernetes: "1.35.0",
 			},
 			expectedError: true,
 		},
