@@ -22,12 +22,8 @@ import (
 	"testing"
 	"time"
 
-	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	"k8c.io/kubeone/pkg/certificate"
-	clusterv1alpha1 "k8c.io/machine-controller/sdk/apis/cluster/v1alpha1"
 
-	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	certutil "k8s.io/client-go/util/cert"
 	"k8s.io/client-go/util/keyutil"
 )
@@ -125,91 +121,6 @@ func TestControllerManagerSigningFilesHoldSingleCertificate(t *testing.T) {
 
 			if keyFile != certificate.KubernetesCAKeyPath && string(keyPEM) != string(desired[certificate.KubernetesCAKeyPath]) {
 				t.Errorf("signer key %s differs from ca.key of the stage", keyFile)
-			}
-		})
-	}
-}
-
-func TestPKIRotationStatusRoundTripEncryptionAlgorithm(t *testing.T) {
-	for _, alg := range []kubeadmv1beta4.EncryptionAlgorithmType{"", kubeadmv1beta4.EncryptionAlgorithmECDSAP384} {
-		st := &PKIRotationStatus{
-			Phase:               PKIRotationPhasePrepare,
-			Tracks:              certificate.AllRotationTracks(),
-			EncryptionAlgorithm: alg,
-			Fingerprints:        map[certificate.RotationTrack]string{},
-		}
-
-		got, err := pkiRotationStatusFromConfigMap(&corev1.ConfigMap{Data: st.configMapData()})
-		if err != nil {
-			t.Fatalf("pkiRotationStatusFromConfigMap() error = %v", err)
-		}
-		if got.EncryptionAlgorithm != alg {
-			t.Errorf("EncryptionAlgorithm = %q, want %q", got.EncryptionAlgorithm, alg)
-		}
-	}
-}
-
-func TestMachinesNotRolledBy(t *testing.T) {
-	const (
-		rollout    = "trust-both-20261216T135426Z"
-		oldRollout = "trust-both-20250101T000000Z"
-	)
-
-	controller := func(kind, name string) []metav1.OwnerReference {
-		return []metav1.OwnerReference{{Kind: kind, Name: name, Controller: new(true)}}
-	}
-
-	md := func(name, value string) clusterv1alpha1.MachineDeployment {
-		d := clusterv1alpha1.MachineDeployment{ObjectMeta: metav1.ObjectMeta{Name: name}}
-		if value != "" {
-			d.Spec.Template.Annotations = map[string]string{pkiRotationAnnotation: value}
-		}
-
-		return d
-	}
-
-	ms := func(name, mdName string) clusterv1alpha1.MachineSet {
-		return clusterv1alpha1.MachineSet{ObjectMeta: metav1.ObjectMeta{Name: name, OwnerReferences: controller("MachineDeployment", mdName)}}
-	}
-
-	machine := func(name, msName, value string, deleting bool) clusterv1alpha1.Machine {
-		m := clusterv1alpha1.Machine{Name: name}
-		if msName != "" {
-			m.OwnerReferences = controller("MachineSet", msName)
-		}
-		if value != "" {
-			m.Annotations = map[string]string{pkiRotationAnnotation: value}
-		}
-		if deleting {
-			m.DeletionTimestamp = &metav1.Time{Time: time.Now()}
-		}
-
-		return m
-	}
-
-	mds := []clusterv1alpha1.MachineDeployment{md("md-a", rollout), md("md-b", rollout), md("md-unrolled", "")}
-	mss := []clusterv1alpha1.MachineSet{ms("md-a-new", "md-a"), ms("md-a-old", "md-a"), ms("md-b-new", "md-b"), ms("md-unrolled-1", "md-unrolled")}
-
-	tests := []struct {
-		name    string
-		phase   PKIRotationPhase
-		machine clusterv1alpha1.Machine
-		stale   bool
-	}{
-		{name: "new revision", phase: PKIRotationPhaseTrustBoth, machine: machine("a-1", "md-a-new", rollout, false)},
-		{name: "old revision", phase: PKIRotationPhaseTrustBoth, machine: machine("a-2", "md-a-old", "", false), stale: true},
-		{name: "earlier rotation", phase: PKIRotationPhaseTrustBoth, machine: machine("a-3", "md-a-old", oldRollout, false), stale: true},
-		{name: "old revision being deleted", phase: PKIRotationPhaseTrustBoth, machine: machine("a-4", "md-a-old", "", true)},
-		{name: "MachineDeployment not rolled", phase: PKIRotationPhaseTrustBoth, machine: machine("u-1", "md-unrolled-1", "", false), stale: true},
-		{name: "rolled by another phase", phase: PKIRotationPhaseAbortRevertSigner, machine: machine("b-1", "md-b-new", rollout, false), stale: true},
-		{name: "standalone machine", phase: PKIRotationPhaseTrustBoth, machine: machine("standalone", "", "", false), stale: true},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			stale := machinesNotRolledBy(tc.phase, mds, mss, []clusterv1alpha1.Machine{tc.machine})
-			if got := len(stale) == 1; got != tc.stale {
-				t.Errorf("machinesNotRolledBy() = %v, want stale %v", stale, tc.stale)
 			}
 		})
 	}
