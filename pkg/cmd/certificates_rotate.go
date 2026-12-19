@@ -280,7 +280,7 @@ func rotateCANextStep(phase tasks.PKIRotationPhase, minTokenAge time.Duration) s
 	case tasks.PKIRotationPhaseFinalize, tasks.PKIRotationPhaseAbortFinish:
 		return "The PKI rotation is finished."
 	case tasks.PKIRotationPhaseRestore:
-		// run by `kubeone certificates ca-restore`, never chosen by rotate-ca
+		// run by `kubeone certificates restore-ca`, never chosen by rotate-ca
 	}
 
 	return ""

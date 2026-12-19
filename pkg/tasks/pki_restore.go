@@ -36,7 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// PKIRestoreOptions are the user options of the emergency restore of `kubeone certificates ca-restore`.
+// PKIRestoreOptions are the user options of the emergency restore of `kubeone certificates restore-ca`.
 type PKIRestoreOptions struct {
 	RestartWorkloads       bool
 	RegenerateLegacyTokens bool

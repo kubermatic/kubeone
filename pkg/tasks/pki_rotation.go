@@ -50,9 +50,9 @@ const (
 	PKIRotationPhaseFinalize          PKIRotationPhase = "finalize"
 	PKIRotationPhaseAbortRevertSigner PKIRotationPhase = "abort-revert-signer"
 	PKIRotationPhaseAbortFinish       PKIRotationPhase = "abort-finish"
-	// PKIRotationPhaseRestore is recorded as in progress while `kubeone certificates ca-restore` restores the PKI from
+	// PKIRotationPhaseRestore is recorded as in progress while `kubeone certificates restore-ca` restores the PKI from
 	// a backup. It is never recorded as completed: the restore deletes the status when it is done.
-	PKIRotationPhaseRestore PKIRotationPhase = "ca-restore"
+	PKIRotationPhaseRestore PKIRotationPhase = "restore-ca"
 )
 
 const (
@@ -108,7 +108,7 @@ type PKIRotationOptions struct {
 	RegenerateLegacyTokens bool
 	RestartWorkloads       bool
 	Force                  bool
-	// Material, when set, replaces the rotation material stored on the leader. `kubeone certificates ca-restore` uses
+	// Material, when set, replaces the rotation material stored on the leader. `kubeone certificates restore-ca` uses
 	// it to run an abort with the material from a backup.
 	Material *PKIRotationMaterial
 }
@@ -134,7 +134,7 @@ func NextPKIRotationPhase(status *PKIRotationStatus, abort bool) (PKIRotationPha
 	}
 
 	if status.InProgress == PKIRotationPhaseRestore {
-		return "", fail.ConfigValidation(errors.New("a CA restore is in progress, re-run \"kubeone certificates ca-restore\" to finish it"))
+		return "", fail.ConfigValidation(errors.New("a CA restore is in progress, re-run \"kubeone certificates restore-ca\" to finish it"))
 	}
 
 	if status.InProgress != "" {
@@ -554,7 +554,7 @@ func (r *pkiRotation) loadMaterial(s *state.State) error {
 		if !okOld || !okNew {
 			return fail.RuntimeError{
 				Op:  "loading PKI rotation material",
-				Err: fmt.Errorf("material is missing in %s on the leader, restore it from the backup with \"kubeone certificates ca-restore\"", certificate.RotationDir),
+				Err: fmt.Errorf("material is missing in %s on the leader, restore it from the backup with \"kubeone certificates restore-ca\"", certificate.RotationDir),
 			}
 		}
 
@@ -750,7 +750,7 @@ func (r *pkiRotation) rollControlPlane(stage certificate.RotationStage, renew bo
 
 // setKubeadmEncryptionAlgorithmFromCA makes kubeadm generate keys of the signing CA's algorithm (the first certificate
 // of caPEM) when it renews the leaf certificates and kubeconfigs. The kubeadm-config ConfigMap is left alone when it
-// already holds that algorithm. Without a Kubernetes client (`kubeone certificates ca-restore` with the API down)
+// already holds that algorithm. Without a Kubernetes client (`kubeone certificates restore-ca` with the API down)
 // it only warns; kubeadm then falls back to its default configuration.
 func setKubeadmEncryptionAlgorithmFromCA(s *state.State, caPEM []byte) error {
 	alg, err := certificate.EncryptionAlgorithmFromCertPEM(caPEM)

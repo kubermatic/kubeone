@@ -68,7 +68,7 @@ func certificatesRestoreCACmd(rootFlags *pflag.FlagSet) *cobra.Command {
 	opts := &restoreCAOpts{}
 
 	cmd := &cobra.Command{
-		Use:   "ca-restore",
+		Use:   "restore-ca",
 		Short: "restore the cluster CAs and the ServiceAccount signing key from a backup",
 		Long: heredoc.Doc(`
 			Restore the cluster PKI (cluster CA, front-proxy CA, etcd CA and the ServiceAccount signing key) from a
@@ -91,7 +91,7 @@ func certificatesRestoreCACmd(rootFlags *pflag.FlagSet) *cobra.Command {
 			The restore is idempotent: if it fails, fix the cause and run it again with the same --from-backup.
 		`),
 		Example: heredoc.Doc(`
-			kubeone certificates ca-restore -m kubeone.yaml -t tf.json --from-backup pki-prepare.tar.gz --backup pki-before-restore.tar.gz
+			kubeone certificates restore-ca -m kubeone.yaml -t tf.json --from-backup pki-prepare.tar.gz --backup pki-before-restore.tar.gz
 		`),
 		SilenceErrors: true,
 		RunE: func(*cobra.Command, []string) error {
@@ -283,7 +283,7 @@ func runRestoreAbort(s *state.State, opts *restoreCAOpts, status *tasks.PKIRotat
 	}
 
 	if phase == tasks.PKIRotationPhaseAbortRevertSigner {
-		s.Logger.Info("Once all MachineDeployments finished rolling, run \"kubeone certificates ca-restore\" again to finish the restore.")
+		s.Logger.Info("Once all MachineDeployments finished rolling, run \"kubeone certificates restore-ca\" again to finish the restore.")
 
 		return nil
 	}

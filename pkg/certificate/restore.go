@@ -29,7 +29,7 @@ import (
 	"k8s.io/client-go/util/keyutil"
 )
 
-// RestoreMaterial is the PKI that `kubeone certificates ca-restore` puts back, read from a backup.
+// RestoreMaterial is the PKI that `kubeone certificates restore-ca` puts back, read from a backup.
 type RestoreMaterial struct {
 	// Original holds the PKI files from before the rotation, keyed by their live path.
 	Original map[string][]byte

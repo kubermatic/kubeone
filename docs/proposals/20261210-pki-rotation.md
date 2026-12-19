@@ -246,7 +246,7 @@ Steps:
 
 #### Restore from backup
 
-`kubeone certificates ca-restore --from-backup <file> --backup <file>` restores the original PKI from any backup
+`kubeone certificates restore-ca --from-backup <file> --backup <file>` restores the original PKI from any backup
 written by `rotate-ca`. That is the material from before the rotation: the `rotation/old` copy of each rotated track,
 and the live files for tracks the backup did not rotate. A backup written by `kubeone apply` works too. Before it
 changes anything, the command checks the backup:
@@ -281,7 +281,7 @@ There are two modes:
 
   Steps 1 and 2 only need SSH, so the restore works with the API down. kubeadm falls back to its default
   configuration when it can't read `kubeadm-config`. The restore runs in one invocation and is idempotent; if it
-  fails, run it again. While it runs, the status ConfigMap records `inProgress: ca-restore` whenever the API is
+  fails, run it again. While it runs, the status ConfigMap records `inProgress: restore-ca` whenever the API is
   reachable. What breaks until it finishes:
   - dynamic workers are NotReady until their MachineDeployment replaced them
   - pods outside kube-system keep ServiceAccount tokens signed by the current key until they restart
@@ -321,8 +321,8 @@ operator migrates them with this command.
     the static pod manifests, which would drop the kube-controller-manager signer override and the bundles in the
     kubeconfigs.
   - `kubeone certificates renew`.
-- While `ca-restore` runs, the status records `inProgress: ca-restore`. The guards above apply, and `rotate-ca` (also
-  with `--abort`) refuses until `ca-restore` was run again to completion.
+- While `restore-ca` runs, the status records `inProgress: restore-ca`. The guards above apply, and `rotate-ca` (also
+  with `--abort`) refuses until `restore-ca` was run again to completion.
 - The automatic renewal in `kubeone apply` (`renewControlPlaneCerts`) is skipped with a warning.
 - `kubeone apply` without an upgrade keeps working. Adding a control plane node copies the bundled files, as it copies
   the CA files today.
