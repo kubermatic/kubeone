@@ -343,6 +343,9 @@ func SetKubeOneClusterDynamicDefaults(cluster *kubeoneapi.KubeOneCluster, creden
 			setDefaultDigitalOceanControlPlane(cluster.Name, cluster.ControlPlane.NodeSets, cluster.CloudProvider.DigitalOcean.ControlPlane)
 		case cluster.CloudProvider.GCE != nil:
 			setDefaultGCEControlPlane(cluster.Name, cluster.ControlPlane.NodeSets, cluster.CloudProvider.GCE.ControlPlane)
+		case cluster.CloudProvider.Vsphere != nil:
+			// vSphere has no load balancer to default, the user provides the
+			// apiEndpoint manually.
 		default:
 			return fail.ConfigError{
 				Op:  "cloud provider checking",
