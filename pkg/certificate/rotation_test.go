@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	"k8c.io/kubeone/pkg/configupload"
 
 	"k8s.io/client-go/tools/clientcmd"
@@ -120,7 +121,7 @@ func TestGenerateRotationMaterial(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			old := oldPKI(t, tc.newKey)
 
-			generated, err := GenerateRotationMaterial(old, AllRotationTracks(), 48*time.Hour)
+			generated, err := GenerateRotationMaterial(old, AllRotationTracks(), 48*time.Hour, "")
 			if err != nil {
 				t.Fatalf("GenerateRotationMaterial() error = %v", err)
 			}
@@ -191,14 +192,14 @@ func TestGenerateRotationMaterialMissingKey(t *testing.T) {
 	old := oldPKI(t, mustECKey)
 	delete(old, RotationTrackCA.SigningFile())
 
-	if _, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0); err == nil {
+	if _, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0, ""); err == nil {
 		t.Fatal("expected an error for a missing CA key")
 	}
 }
 
 func TestDesiredRotationFiles(t *testing.T) {
 	old := oldPKI(t, mustECKey)
-	current, err := GenerateRotationMaterial(old, AllRotationTracks(), 0)
+	current, err := GenerateRotationMaterial(old, AllRotationTracks(), 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +258,7 @@ func TestDesiredRotationFiles(t *testing.T) {
 
 func TestDesiredRotationFilesSigningCertComesFirst(t *testing.T) {
 	old := oldPKI(t, mustRSAKey)
-	current, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0)
+	current, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,6 +376,72 @@ func TestSetKubeconfigClientCertFile(t *testing.T) {
 
 	if _, changed, _ := SetKubeconfigClientCertFile(patched, file); changed {
 		t.Error("patching twice must be a no-op")
+	}
+}
+
+func TestGenerateRotationMaterialMigratesAlgorithm(t *testing.T) {
+	old := oldPKI(t, mustRSAKey)
+
+	generated, err := GenerateRotationMaterial(old, AllRotationTracks(), 0, kubeadmv1beta4.EncryptionAlgorithmECDSAP384)
+	if err != nil {
+		t.Fatalf("GenerateRotationMaterial() error = %v", err)
+	}
+
+	for _, track := range AllRotationTracks() {
+		keyAny, err := keyutil.ParsePrivateKeyPEM(generated[track.SigningFile()])
+		if err != nil {
+			t.Fatalf("%s: parsing new key: %v", track, err)
+		}
+		key, ok := keyAny.(*ecdsa.PrivateKey)
+		if !ok || key.Curve != elliptic.P384() {
+			t.Errorf("%s: new key is %T, want an ECDSA P-384 key", track, keyAny)
+
+			continue
+		}
+
+		if !track.IsCA() {
+			pubs, pubErr := keyutil.ParsePublicKeysPEM(generated[track.TrustFile()])
+			if pubErr != nil || len(pubs) != 1 || !publicKeyEqual(pubs[0], key.Public()) {
+				t.Errorf("%s: public key must match the new private key (err %v)", track, pubErr)
+			}
+
+			continue
+		}
+
+		alg, err := EncryptionAlgorithmFromCertPEM(generated[track.TrustFile()])
+		if err != nil || alg != kubeadmv1beta4.EncryptionAlgorithmECDSAP384 {
+			t.Errorf("%s: CA algorithm = %q, %v, want ECDSA-P384", track, alg, err)
+		}
+
+		oldCerts, _ := certutil.ParseCertsPEM(old[track.TrustFile()])
+		newCerts, _ := certutil.ParseCertsPEM(generated[track.TrustFile()])
+		if newCerts[0].Subject.String() != oldCerts[0].Subject.String() {
+			t.Errorf("%s: new CA subject %q, want %q", track, newCerts[0].Subject, oldCerts[0].Subject)
+		}
+	}
+}
+
+func TestNewKubeletClientCertificateKeyMatchesCA(t *testing.T) {
+	for name, newKey := range map[string]func(*testing.T) crypto.Signer{"rsa": mustRSAKey, "ecdsa": mustECKey} {
+		t.Run(name, func(t *testing.T) {
+			caKey := newKey(t)
+			ca := mustCA(t, "kubernetes", caKey)
+
+			out, err := NewKubeletClientCertificate(ca, mustKeyPEM(t, caKey), "node-1", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			certs, err := certutil.ParseCertsPEM(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			want, _ := EncryptionAlgorithmFromPublicKey(caKey.Public())
+			if got, err := EncryptionAlgorithmFromPublicKey(certs[0].PublicKey); err != nil || got != want {
+				t.Errorf("kubelet client key algorithm = %q, %v, want %q", got, err, want)
+			}
+		})
 	}
 }
 

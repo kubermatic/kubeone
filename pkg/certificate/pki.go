@@ -24,17 +24,21 @@ package certificate
 
 import (
 	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math"
 	"math/big"
 	"time"
 
 	"github.com/pkg/errors"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	"k8c.io/kubeone/pkg/fail"
 
 	certutil "k8s.io/client-go/util/cert"
@@ -49,8 +53,9 @@ const (
 	CertificateBlockType = "CERTIFICATE"
 	// RSAPrivateKeyBlockType is a possible value for pem.Block.Type.
 	RSAPrivateKeyBlockType = "RSA PRIVATE KEY"
-	rsaKeySize             = 2048
-	duration365d           = time.Hour * 24 * 365
+	// ECPrivateKeyBlockType is a possible value for pem.Block.Type.
+	ECPrivateKeyBlockType = "EC PRIVATE KEY"
+	duration365d          = time.Hour * 24 * 365
 )
 
 // encodeCertPEM returns PEM-encoded certificate data
@@ -64,7 +69,7 @@ func encodeCertPEM(cert *x509.Certificate) []byte {
 }
 
 // EncodePublicKeyPEM returns PEM-encoded public data
-func EncodePublicKeyPEM(key *rsa.PublicKey) ([]byte, error) {
+func EncodePublicKeyPEM(key crypto.PublicKey) ([]byte, error) {
 	der, err := x509.MarshalPKIXPublicKey(key)
 	if err != nil {
 		return []byte{}, err
@@ -78,20 +83,106 @@ func EncodePublicKeyPEM(key *rsa.PublicKey) ([]byte, error) {
 }
 
 // encodePrivateKeyPEM returns PEM-encoded private key data
-func encodePrivateKeyPEM(key *rsa.PrivateKey) []byte {
-	block := pem.Block{
-		Type:  RSAPrivateKeyBlockType,
-		Bytes: x509.MarshalPKCS1PrivateKey(key),
+func encodePrivateKeyPEM(key *ecdsa.PrivateKey) ([]byte, error) {
+	der, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return nil, fail.Runtime(err, "marshalling ECDSA private key")
 	}
 
-	return pem.EncodeToMemory(&block)
+	block := pem.Block{
+		Type:  ECPrivateKeyBlockType,
+		Bytes: der,
+	}
+
+	return pem.EncodeToMemory(&block), nil
 }
 
-// NewPrivateKey creates an RSA private key
-func NewPrivateKey() (*rsa.PrivateKey, error) {
-	key, err := rsa.GenerateKey(rand.Reader, rsaKeySize)
+// NewPrivateKey creates an ECDSA private key on the NIST P-384 curve
+func NewPrivateKey() (*ecdsa.PrivateKey, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 
-	return key, fail.Runtime(err, "generating RSA private key")
+	return key, fail.Runtime(err, "generating ECDSA P-384 private key")
+}
+
+// EncryptionAlgorithms returns every encryption algorithm kubeadm supports.
+func EncryptionAlgorithms() []kubeadmv1beta4.EncryptionAlgorithmType {
+	return []kubeadmv1beta4.EncryptionAlgorithmType{
+		kubeadmv1beta4.EncryptionAlgorithmRSA2048,
+		kubeadmv1beta4.EncryptionAlgorithmRSA3072,
+		kubeadmv1beta4.EncryptionAlgorithmRSA4096,
+		kubeadmv1beta4.EncryptionAlgorithmECDSAP256,
+		kubeadmv1beta4.EncryptionAlgorithmECDSAP384,
+	}
+}
+
+// EncryptionAlgorithmFromPublicKey returns the kubeadm encryption algorithm of the given public key. It fails for keys
+// that kubeadm can't generate.
+func EncryptionAlgorithmFromPublicKey(pub crypto.PublicKey) (kubeadmv1beta4.EncryptionAlgorithmType, error) {
+	switch k := pub.(type) {
+	case *rsa.PublicKey:
+		switch k.N.BitLen() {
+		case 2048:
+			return kubeadmv1beta4.EncryptionAlgorithmRSA2048, nil
+		case 3072:
+			return kubeadmv1beta4.EncryptionAlgorithmRSA3072, nil
+		case 4096:
+			return kubeadmv1beta4.EncryptionAlgorithmRSA4096, nil
+		}
+
+		return "", fmt.Errorf("unsupported RSA key size %d", k.N.BitLen())
+	case *ecdsa.PublicKey:
+		switch k.Curve {
+		case elliptic.P256():
+			return kubeadmv1beta4.EncryptionAlgorithmECDSAP256, nil
+		case elliptic.P384():
+			return kubeadmv1beta4.EncryptionAlgorithmECDSAP384, nil
+		}
+
+		return "", fmt.Errorf("unsupported ECDSA curve %s", k.Curve.Params().Name)
+	default:
+		return "", fmt.Errorf("unsupported public key type %T", pub)
+	}
+}
+
+// EncryptionAlgorithmFromCertPEM returns the kubeadm encryption algorithm of the first certificate in the PEM data,
+// which is the active signer of a CA bundle.
+func EncryptionAlgorithmFromCertPEM(pemData []byte) (kubeadmv1beta4.EncryptionAlgorithmType, error) {
+	certs, err := certutil.ParseCertsPEM(pemData)
+	if err != nil {
+		return "", err
+	}
+
+	return EncryptionAlgorithmFromPublicKey(certs[0].PublicKey)
+}
+
+// NewPrivateKeyWithAlgorithm creates a private key for the given kubeadm encryption algorithm. An empty algorithm
+// means RSA-2048, the kubeadm default.
+func NewPrivateKeyWithAlgorithm(alg kubeadmv1beta4.EncryptionAlgorithmType) (crypto.Signer, error) {
+	var (
+		key crypto.Signer
+		err error
+	)
+
+	switch alg {
+	case "", kubeadmv1beta4.EncryptionAlgorithmRSA2048:
+		key, err = rsa.GenerateKey(rand.Reader, 2048)
+	case kubeadmv1beta4.EncryptionAlgorithmRSA3072:
+		key, err = rsa.GenerateKey(rand.Reader, 3072)
+	case kubeadmv1beta4.EncryptionAlgorithmRSA4096:
+		key, err = rsa.GenerateKey(rand.Reader, 4096)
+	case kubeadmv1beta4.EncryptionAlgorithmECDSAP256:
+		key, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	case kubeadmv1beta4.EncryptionAlgorithmECDSAP384:
+		key, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	default:
+		return nil, fail.RuntimeError{Op: "generating private key", Err: fmt.Errorf("unsupported encryption algorithm %q", alg)}
+	}
+
+	if err != nil {
+		return nil, fail.Runtime(err, "generating %s private key", alg)
+	}
+
+	return key, nil
 }
 
 // NewSignedCert creates a signed certificate using the given CA certificate and key
@@ -120,6 +211,12 @@ func NewSignedCert(cfg *certutil.Config, key crypto.Signer, caCert *x509.Certifi
 		notBefore = time.Now().UTC()
 	}
 
+	// KeyEncipherment only makes sense for RSA keys, ECDSA keys can only sign.
+	keyUsage := x509.KeyUsageDigitalSignature
+	if _, isRSA := key.Public().(*rsa.PublicKey); isRSA {
+		keyUsage |= x509.KeyUsageKeyEncipherment
+	}
+
 	certTmpl := x509.Certificate{
 		Subject: pkix.Name{
 			CommonName:   cfg.CommonName,
@@ -130,7 +227,7 @@ func NewSignedCert(cfg *certutil.Config, key crypto.Signer, caCert *x509.Certifi
 		SerialNumber: serial,
 		NotBefore:    notBefore,
 		NotAfter:     notAfter.UTC(),
-		KeyUsage:     x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+		KeyUsage:     keyUsage,
 		ExtKeyUsage:  cfg.Usages,
 	}
 

@@ -342,29 +342,73 @@ func preflightNodesReady(s *state.State) error {
 	return nil
 }
 
-// preflightMachinesCreatedAfter checks that every Machine was created after the given time, i.e. that the
-// MachineDeployments finished rolling.
-func preflightMachinesCreatedAfter(s *state.State, since time.Time, force bool) error {
+// preflightMachinesRolled checks that every Machine was created by the MachineDeployment rollout that the given phase
+// started, i.e. that the MachineDeployments finished rolling. machine-controller copies the MachineSet template
+// annotations to the Machines, so a Machine of the new revision carries the same pki-rotation annotation as its
+// MachineDeployment template. This doesn't depend on timestamps: machine-controller creates the new Machines right
+// after the patch, before the phase is recorded as completed, and creationTimestamp has only a one second resolution.
+func preflightMachinesRolled(s *state.State, phase PKIRotationPhase, force bool) error {
+	mds := clusterv1alpha1.MachineDeploymentList{}
+	if err := s.DynamicClient.List(s.Context, &mds, client.InNamespace(metav1.NamespaceSystem)); err != nil {
+		return fail.KubeClient(err, "listing MachineDeployments")
+	}
+
+	mss := clusterv1alpha1.MachineSetList{}
+	if err := s.DynamicClient.List(s.Context, &mss, client.InNamespace(metav1.NamespaceSystem)); err != nil {
+		return fail.KubeClient(err, "listing MachineSets")
+	}
+
 	machines := clusterv1alpha1.MachineList{}
 	if err := s.DynamicClient.List(s.Context, &machines, client.InNamespace(metav1.NamespaceSystem)); err != nil {
 		return fail.KubeClient(err, "listing Machines")
 	}
 
-	var stale []string
-	for _, m := range machines.Items {
-		if m.DeletionTimestamp == nil && m.CreationTimestamp.Time.Before(since) {
-			stale = append(stale, m.Name)
-		}
-	}
-
+	stale := machinesNotRolledBy(phase, mds.Items, mss.Items, machines.Items)
 	if len(stale) == 0 {
 		return nil
 	}
 
-	err := fmt.Errorf("machines created before %s still exist, wait until the MachineDeployments finished rolling: %s",
-		since.UTC().Format(time.RFC3339), listSome(stale))
+	err := fmt.Errorf("machines not created by the %s MachineDeployment rollout still exist, wait until the MachineDeployments finished rolling: %s",
+		phase, listSome(stale))
 
 	return failUnlessForced(s, force, err)
+}
+
+// machinesNotRolledBy returns the names of the Machines that are not being deleted and don't carry the pki-rotation
+// annotation value that the given phase set on their MachineDeployment.
+func machinesNotRolledBy(phase PKIRotationPhase, mds []clusterv1alpha1.MachineDeployment, mss []clusterv1alpha1.MachineSet, machines []clusterv1alpha1.Machine) []string {
+	rolloutPrefix := string(phase) + "-"
+
+	mdRollout := map[string]string{}
+	for i := range mds {
+		mdRollout[mds[i].Name] = mds[i].Spec.Template.Annotations[pkiRotationAnnotation]
+	}
+
+	msRollout := map[string]string{}
+	for i := range mss {
+		if owner := metav1.GetControllerOf(&mss[i]); owner != nil && owner.Kind == "MachineDeployment" {
+			msRollout[mss[i].Name] = mdRollout[owner.Name]
+		}
+	}
+
+	var stale []string
+	for i := range machines {
+		m := &machines[i]
+		if m.DeletionTimestamp != nil {
+			continue
+		}
+
+		var want string
+		if owner := metav1.GetControllerOf(m); owner != nil && owner.Kind == "MachineSet" {
+			want = msRollout[owner.Name]
+		}
+
+		if !strings.HasPrefix(want, rolloutPrefix) || m.Annotations[pkiRotationAnnotation] != want {
+			stale = append(stale, m.Name)
+		}
+	}
+
+	return stale
 }
 
 // preflightPodsStartedAfter checks that every running pod started after the bundled CA was published, so in-cluster
@@ -374,6 +418,9 @@ func preflightPodsStartedAfter(s *state.State, since time.Time, force bool) erro
 	if err := s.DynamicClient.List(s.Context, &pods); err != nil {
 		return fail.KubeClient(err, "listing Pods")
 	}
+
+	// StartTime has only a one second resolution, so a pod started in the same second as since would look older
+	since = since.Truncate(time.Second)
 
 	var stale []string
 	for _, pod := range pods.Items {
