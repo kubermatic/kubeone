@@ -44,6 +44,8 @@ func SetCloudProvider(cp *CloudProviderSpec, name string) error {
 		cp.Nutanix = &NutanixSpec{}
 	case "openstack":
 		cp.Openstack = &OpenstackSpec{}
+	case "stackit":
+		cp.Stackit = &StackitSpec{}
 	case "equinixmetal", "packet":
 		cp.EquinixMetal = &EquinixMetalSpec{}
 	case "vmwareCloudDirector":
@@ -77,6 +79,8 @@ func (cps *CloudProviderSpec) Name() string {
 		return "nutanix"
 	case cps.Openstack != nil:
 		return "openstack"
+	case cps.Stackit != nil:
+		return "stackit"
 	case cps.EquinixMetal != nil:
 		return "equinixmetal"
 	case cps.VMwareCloudDirector != nil:

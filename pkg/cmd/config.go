@@ -155,7 +155,7 @@ func configPrintCmd() *cobra.Command {
 		longFlagName(opts, "CloudProviderName"),
 		shortFlagName(opts, "CloudProviderName"),
 		defaultCloudProviderName,
-		"cloud provider name (aws, digitalocean, gce, hetzner, equinixmetal, openstack, vsphere, none)",
+		"cloud provider name (aws, digitalocean, gce, hetzner, equinixmetal, openstack, stackit, vsphere, none)",
 	)
 
 	// Hosts
@@ -269,12 +269,20 @@ The manifest is printed on the standard output.
 
 // runPrint prints an example configuration file
 func runPrint(printOptions *printOpts) error {
+	// machine-controller doesn't support STACKIT yet, so only static workers can be used.
+	if printOptions.CloudProviderName == "stackit" {
+		printOptions.DeployMachineController = false
+	}
+
 	if printOptions.FullConfig {
 		switch printOptions.CloudProviderName {
 		case "digitalocean", "equinixmetal", "hetzner":
 			printOptions.CloudProviderExternal = true
 		case "openstack":
 			printOptions.CloudProviderCloudCfg = "<< cloudConfig is required for OpenStack >>"
+		case "stackit":
+			printOptions.CloudProviderExternal = true
+			printOptions.CloudProviderCloudCfg = "<< cloudConfig is required for STACKIT >>"
 		case "vsphere":
 			printOptions.CloudProviderCloudCfg = "<< cloudConfig is required for vSphere >>"
 		case "azure":
@@ -341,6 +349,10 @@ func createAndPrintManifest(printOptions *printOpts) error {
 	case "openstack":
 		cfg.Set(yamled.Path{"cloudProvider", "openstack"}, providerVal)
 		cfg.Set(yamled.Path{"cloudProvider", "cloudConfig"}, "<< cloudConfig is required for OpenStack >>\n")
+	case "stackit":
+		cfg.Set(yamled.Path{"cloudProvider", "stackit"}, providerVal)
+		cfg.Set(yamled.Path{"cloudProvider", "external"}, true)
+		cfg.Set(yamled.Path{"cloudProvider", "cloudConfig"}, "<< cloudConfig is required for STACKIT >>\n")
 	case "equinixmetal":
 		cfg.Set(yamled.Path{"cloudProvider", "equinixmetal"}, providerVal)
 		cfg.Set(yamled.Path{"cloudProvider", "external"}, true)

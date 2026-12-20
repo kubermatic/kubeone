@@ -30,6 +30,8 @@ import (
 	"github.com/pkg/errors"
 
 	"k8c.io/kubeone/pkg/fail"
+
+	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -270,6 +272,8 @@ func (p CloudProviderSpec) CloudProviderName() string {
 		return "nutanix"
 	case p.Openstack != nil:
 		return "openstack"
+	case p.Stackit != nil:
+		return "stackit"
 	case p.EquinixMetal != nil:
 		return "equinixmetal"
 	case p.Vsphere != nil:
@@ -292,6 +296,25 @@ func (p CloudProviderSpec) MachineControllerCloudProvider() string {
 	default:
 		return p.CloudProviderName()
 	}
+}
+
+// StackitRegion returns the region set as global.region in the STACKIT cloudConfig.
+func (p CloudProviderSpec) StackitRegion() (string, error) {
+	var cloudConfig struct {
+		Global struct {
+			Region string `json:"region"`
+		} `json:"global"`
+	}
+
+	if err := yaml.Unmarshal([]byte(p.CloudConfig), &cloudConfig); err != nil {
+		return "", fail.Config(err, "parsing STACKIT cloudConfig")
+	}
+
+	if cloudConfig.Global.Region == "" {
+		return "", fail.ConfigValidation(errors.New("global.region is required in STACKIT cloudConfig"))
+	}
+
+	return cloudConfig.Global.Region, nil
 }
 
 // ImageRegistry returns the image registry to use or the passed in

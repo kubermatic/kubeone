@@ -1,0 +1,220 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: stackit-cloud-controller-manager
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: stackit-cloud-controller-manager:secret-reader
+  namespace: kube-system
+rules:
+  - apiGroups:
+      - ""
+    resourceNames:
+      - cloud-config
+    resources:
+      - secrets
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: stackit-cloud-controller-manager:secret-reader
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: stackit-cloud-controller-manager:secret-reader
+subjects:
+  - kind: ServiceAccount
+    name: stackit-cloud-controller-manager
+    namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: stackit-cloud-controller-manager
+rules:
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - get
+      - create
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - nodes
+    verbs:
+      - "*"
+  - apiGroups:
+      - ""
+    resources:
+      - nodes/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - services
+    verbs:
+      - list
+      - patch
+      - update
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - services/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - serviceaccounts/token
+    verbs:
+      - create
+  - apiGroups:
+      - ""
+    resources:
+      - serviceaccounts
+    verbs:
+      - create
+      - get
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: stackit-cloud-controller-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: stackit-cloud-controller-manager
+subjects:
+  - kind: ServiceAccount
+    name: stackit-cloud-controller-manager
+    namespace: kube-system
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: stackit-cloud-controller-manager
+  name: stackit-cloud-controller-manager
+  namespace: kube-system
+spec:
+  ports:
+    - name: https
+      port: 10258
+      protocol: TCP
+      targetPort: https
+  selector:
+    app: stackit-cloud-controller-manager
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: stackit-cloud-controller-manager
+  name: stackit-cloud-controller-manager
+  namespace: kube-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: stackit-cloud-controller-manager
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        kubeone.k8c.io/cabundle-hash: '{{ CABundle | sha256sum }}'
+        kubeone.k8c.io/cloudconfig-hash: '{{ .Config.CloudProvider.CloudConfig | sha256sum }}'
+        kubeone.k8c.io/credentials-hash: '{{ .CredentialsCCMHash }}'
+      labels:
+        app: stackit-cloud-controller-manager
+    spec:
+      containers:
+        - args:
+            - --cloud-provider=stackit
+            - --webhook-secure-port=0
+            - --concurrent-service-syncs=3
+            # Param "controllers": clusters whose load balancers come from KubeLB leave out
+            # service-lb-controller.
+            - --controllers={{ default "cloud-node-controller,cloud-node-lifecycle-controller,service-lb-controller" .Params.controllers }}
+            - --authorization-always-allow-paths=/metrics
+            - --leader-elect=true
+            - --leader-elect-resource-name=stackit-cloud-controller-manager
+            - --cloud-config=$(CLOUD_CONFIG)
+            - --cluster-name=$(CLUSTER_NAME)
+          env:
+            - name: CLOUD_CONFIG
+              value: /etc/config/cloud-config
+            - name: CLUSTER_NAME
+              value: '{{ default "kubernetes" .CCMClusterName }}'
+            - name: STACKIT_SERVICE_ACCOUNT_KEY_PATH
+              value: /etc/serviceaccount/sa_key.json
+          image: '{{ .InternalImages.Get "StackitCCM" }}'
+          name: stackit-cloud-controller-manager
+          ports:
+            - containerPort: 10258
+              name: https
+              protocol: TCP
+          resources:
+            limits:
+              cpu: "0.5"
+              memory: 500Mi
+            requests:
+              cpu: "0.1"
+              memory: 100Mi
+          volumeMounts:
+            - mountPath: /etc/config
+              name: cloud-config
+              readOnly: true
+            - mountPath: /etc/serviceaccount
+              name: cloud-secret
+              readOnly: true
+      priorityClassName: system-cluster-critical
+      serviceAccountName: stackit-cloud-controller-manager
+      terminationGracePeriodSeconds: 30
+      tolerations:
+        - key: node.cloudprovider.kubernetes.io/uninitialized
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      volumes:
+        - name: cloud-config
+          secret:
+            secretName: cloud-config
+        - name: cloud-secret
+          secret:
+            secretName: kubeone-ccm-credentials
+            items:
+              - key: STACKIT_SERVICE_ACCOUNT_KEY
+                path: sa_key.json

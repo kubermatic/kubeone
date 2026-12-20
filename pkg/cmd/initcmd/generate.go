@@ -268,6 +268,16 @@ func genKubeOneClusterYAML(params *GenerateOpts) ([]byte, error) {
 		}
 	}
 
+	// machine-controller doesn't support STACKIT yet, so only static workers can be used
+	if cluster.CloudProvider.Stackit != nil {
+		cluster.MachineController = &kubeonev1beta2.MachineControllerConfig{
+			Deploy: false,
+		}
+		cluster.OperatingSystemManager = &kubeonev1beta2.OperatingSystemManagerConfig{
+			Deploy: false,
+		}
+	}
+
 	clusterAdditionalParams(&cluster, params)
 
 	var buf bytes.Buffer

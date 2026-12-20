@@ -247,6 +247,29 @@ var ValidProviders = map[string]initProvider{
 				[BlockStorage]
 			`),
 	},
+	"stackit": {
+		title:         "STACKIT",
+		terraformPath: "terraform/stackit",
+		external:      true,
+		requiredTFVars: []terraformVariable{
+			{
+				Name:        "project_id",
+				Description: "ID of your STACKIT project",
+			},
+			{
+				Name:        "image_id",
+				Description: "ID of the image to be used for nodes, e.g. Ubuntu 24.04 (see `stackit image list`)",
+			},
+		},
+		cloudConfig: heredoc.Doc(`
+				# with Terraform: replace with the output of "terraform output -raw stackit_cloud_config"
+				global:
+				  projectId: "<PROJECT-ID>"
+				  region: eu01
+				loadBalancer:
+				  networkId: "<NETWORK-ID>"
+			`),
+	},
 	"vmware-cloud-director": {
 		title:           "VMware Cloud Director",
 		alternativeName: "vmwareCloudDirector",

@@ -1,0 +1,33 @@
+apiVersion: kubeone.k8c.io/v1beta2
+kind: KubeOneCluster
+name: example
+
+versions:
+  kubernetes: v1.24.4
+
+cloudProvider:
+  stackit: {}
+  external: true
+
+  cloudConfig: |
+    # with Terraform: replace with the output of "terraform output -raw stackit_cloud_config"
+    global:
+      projectId: "<PROJECT-ID>"
+      region: eu01
+    loadBalancer:
+      networkId: "<NETWORK-ID>"
+    
+containerRuntime:
+  containerd: {}
+
+
+machineController:
+  deploy: false
+
+operatingSystemManager:
+  deploy: false
+
+addons:
+  enable: true
+  addons:
+    - name: default-storage-class

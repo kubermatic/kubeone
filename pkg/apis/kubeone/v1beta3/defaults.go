@@ -244,6 +244,8 @@ func SetDefaults_ClusterNetwork(obj *KubeOneCluster) {
 				obj.CloudProvider.Openstack.ControlPlane = &OpenstackControlPlane{}
 			}
 		}
+	case obj.CloudProvider.Stackit != nil:
+		defaultCanal.MTU = defaults(defaultCanal.MTU, 1400) // STACKIT is OpenStack based: 1450 bytes - 50 VXLAN bytes
 	case obj.CloudProvider.DigitalOcean != nil:
 		if obj.ControlPlane.NodeSets != nil {
 			if obj.CloudProvider.DigitalOcean.ControlPlane == nil {

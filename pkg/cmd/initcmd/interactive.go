@@ -116,8 +116,12 @@ func InitInteractive(defaultKubeVersion string) (*GenerateOpts, error) {
 		providerNone = true
 	}
 
+	// machine-controller doesn't support STACKIT yet, so there are neither MachineDeployments
+	// for cluster-autoscaler nor workers created by Terraform
+	providerStackit := iOpts.cluster.CloudProvider == ValidProviders["stackit"].title
+
 	// Ask questions about addons
-	if err := survey.AskOne(questionAddons(providerNone), &iOpts.addons); err != nil {
+	if err := survey.AskOne(questionAddons(providerNone || providerStackit), &iOpts.addons); err != nil {
 		return nil, err
 	}
 
@@ -154,7 +158,7 @@ func InitInteractive(defaultKubeVersion string) (*GenerateOpts, error) {
 	if iOpts.generateTerraform {
 		_, cp := cloudProviderForSelectedOption(iOpts.cluster.CloudProvider)
 
-		if err := survey.Ask(questionsTerraformVars(cp.workerPerAZ, autoscaler), iOpts.terraformVars, nil); err != nil {
+		if err := survey.Ask(questionsTerraformVars(cp.workerPerAZ, autoscaler || providerStackit), iOpts.terraformVars, nil); err != nil {
 			return nil, err
 		}
 		if err := survey.Ask(providerTFVarsQuestions(iOpts.cluster.CloudProvider), &iOpts.terraformProviderVars, nil); err != nil {
@@ -219,7 +223,9 @@ func (opts *interactiveOpts) parseInteractiveOpts() (*GenerateOpts, error) {
 	if opts.terraformVars != nil {
 		gOpts.terraformVars[tfvarName(opts.terraformVars, "SSHPublicKeyPath")] = opts.terraformVars.SSHPublicKeyPath
 		gOpts.terraformVars[tfvarName(opts.terraformVars, "ControlPlaneCount")] = opts.terraformVars.ControlPlaneCount
-		gOpts.terraformVars[tfvarName(opts.terraformVars, "WorkerNodesCount")] = opts.terraformVars.WorkerNodesCount
+		if cpKey != "stackit" {
+			gOpts.terraformVars[tfvarName(opts.terraformVars, "WorkerNodesCount")] = opts.terraformVars.WorkerNodesCount
+		}
 	}
 	if opts.terraformProviderVars != nil {
 		for k, v := range opts.terraformProviderVars {

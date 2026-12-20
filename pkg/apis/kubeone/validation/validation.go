@@ -366,6 +366,25 @@ func ValidateCloudProviderSpec(cluster kubeoneapi.KubeOneCluster, fldPath *field
 		providerFound = true
 		allErrs = append(allErrs, validateOpenstackSpec(providerSpec.Openstack, openstackFld)...)
 	}
+	if providerSpec.Stackit != nil {
+		stackitFld := fldPath.Child("stackit")
+		if providerFound {
+			allErrs = append(allErrs, field.Forbidden(stackitFld, "only one provider can be used at the same time"))
+		}
+		if len(providerSpec.CloudConfig) == 0 {
+			allErrs = append(allErrs, field.Required(fldPath.Child("cloudConfig"), ".cloudProvider.cloudConfig is required for stackit provider"))
+		} else if _, err := providerSpec.StackitRegion(); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("cloudConfig"), "", err.Error()))
+		}
+		if !providerSpec.External {
+			allErrs = append(allErrs, field.Forbidden(fldPath.Child("external"), "in-tree cloud provider is not supported for stackit clusters"))
+		}
+		// machine-controller doesn't support STACKIT yet, so only static workers can be used.
+		if cluster.MachineController != nil && cluster.MachineController.Deploy {
+			allErrs = append(allErrs, field.Forbidden(stackitFld, "machine-controller is not supported for stackit clusters, use static workers instead"))
+		}
+		providerFound = true
+	}
 	if providerSpec.EquinixMetal != nil {
 		if providerFound {
 			allErrs = append(allErrs, field.Forbidden(fldPath.Child("equinixmetal"), "only one provider can be used at the same time"))

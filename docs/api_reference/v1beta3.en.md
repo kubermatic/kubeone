@@ -89,6 +89,7 @@ weight = 11
 * [ProxyConfig](#proxyconfig)
 * [RegistryConfiguration](#registryconfiguration)
 * [SSHSpec](#sshspec)
+* [StackitSpec](#stackitspec)
 * [StaticAuditLog](#staticauditlog)
 * [StaticAuditLogConfig](#staticauditlogconfig)
 * [StaticWorkersConfig](#staticworkersconfig)
@@ -311,6 +312,7 @@ Only one cloud provider must be defined at the single time.
 | kubevirt | Kubevirt | *[KubevirtSpec](#kubevirtspec) | false |
 | nutanix | Nutanix | *[NutanixSpec](#nutanixspec) | false |
 | openstack | Openstack | *[OpenstackSpec](#openstackspec) | false |
+| stackit | Stackit | *[StackitSpec](#stackitspec) | false |
 | equinixmetal | EquinixMetal | *[EquinixMetalSpec](#equinixmetalspec) | false |
 | vmwareCloudDirector | VMware Cloud Director | *[VMwareCloudDirectorSpec](#vmwareclouddirectorspec) | false |
 | vsphere | Vsphere | *[VsphereSpec](#vspherespec) | false |
@@ -1183,6 +1185,15 @@ KubeOne and kubeadm are pulled from an image registry
 | bastionPort |  | int | false |
 | bastionUser |  | string | false |
 | bastionHostPublicKey |  | []byte | false |
+
+[Back to Group](#v1beta3)
+
+### StackitSpec
+
+StackitSpec defines the STACKIT provider (OpenStack based)
+
+| Field | Description | Scheme | Required |
+| ----- | ----------- | ------ | -------- |
 
 [Back to Group](#v1beta3)
 

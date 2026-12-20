@@ -561,6 +561,9 @@ type CloudProviderSpec struct {
 	// Openstack
 	Openstack *OpenstackSpec `json:"openstack,omitempty"`
 
+	// Stackit
+	Stackit *StackitSpec `json:"stackit,omitempty"`
+
 	// EquinixMetal
 	EquinixMetal *EquinixMetalSpec `json:"equinixmetal,omitempty"`
 
@@ -863,6 +866,9 @@ type OpenstackLoadBalancer struct {
 	// PoolID is the optional Octavia pool ID. If empty, KubeOne discovers the pool from the loadbalancer.
 	PoolID string `json:"poolID,omitempty"`
 }
+
+// StackitSpec defines the STACKIT provider (OpenStack based)
+type StackitSpec struct{}
 
 // EquinixMetalSpec defines the Equinix Metal cloud provider
 type EquinixMetalSpec struct{}

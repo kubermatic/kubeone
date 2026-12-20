@@ -861,6 +861,65 @@ func TestValidateCloudProviderSpec(t *testing.T) {
 			expectedError: true,
 		},
 		{
+			name: "valid STACKIT provider config",
+			providerConfig: kubeoneapi.CloudProviderSpec{
+				Stackit:     &kubeoneapi.StackitSpec{},
+				External:    true,
+				CloudConfig: "global:\n  region: eu01\n",
+			},
+			mc:            &kubeoneapi.MachineControllerConfig{Deploy: false},
+			expectedError: false,
+		},
+		{
+			name: "STACKIT provider config without cloudConfig",
+			providerConfig: kubeoneapi.CloudProviderSpec{
+				Stackit:  &kubeoneapi.StackitSpec{},
+				External: true,
+			},
+			mc:            &kubeoneapi.MachineControllerConfig{Deploy: false},
+			expectedError: true,
+		},
+		{
+			name: "STACKIT provider config without region in cloudConfig",
+			providerConfig: kubeoneapi.CloudProviderSpec{
+				Stackit:     &kubeoneapi.StackitSpec{},
+				External:    true,
+				CloudConfig: "global:\n  projectId: test\n",
+			},
+			mc:            &kubeoneapi.MachineControllerConfig{Deploy: false},
+			expectedError: true,
+		},
+		{
+			name: "STACKIT provider config with external disabled",
+			providerConfig: kubeoneapi.CloudProviderSpec{
+				Stackit:     &kubeoneapi.StackitSpec{},
+				CloudConfig: "global:\n  region: eu01\n",
+			},
+			mc:            &kubeoneapi.MachineControllerConfig{Deploy: false},
+			expectedError: true,
+		},
+		{
+			name: "STACKIT provider config with machine-controller",
+			providerConfig: kubeoneapi.CloudProviderSpec{
+				Stackit:     &kubeoneapi.StackitSpec{},
+				External:    true,
+				CloudConfig: "global:\n  region: eu01\n",
+			},
+			mc:            &kubeoneapi.MachineControllerConfig{Deploy: true},
+			expectedError: true,
+		},
+		{
+			name: "OpenStack and STACKIT specified at the same time",
+			providerConfig: kubeoneapi.CloudProviderSpec{
+				Openstack:   &kubeoneapi.OpenstackSpec{},
+				Stackit:     &kubeoneapi.StackitSpec{},
+				External:    true,
+				CloudConfig: "global:\n  region: eu01\n",
+			},
+			mc:            &kubeoneapi.MachineControllerConfig{Deploy: false},
+			expectedError: true,
+		},
+		{
 			name: "vSphere provider config without cloudConfig",
 			providerConfig: kubeoneapi.CloudProviderSpec{
 				Vsphere: &kubeoneapi.VsphereSpec{},

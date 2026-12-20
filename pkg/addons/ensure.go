@@ -50,6 +50,7 @@ var embeddedAddons = map[string]string{
 	resources.AddonCCMOpenStack:           "",
 	resources.AddonCCMEquinixMetal:        "",
 	resources.AddonCCMPacket:              "",
+	resources.AddonCCMStackit:             "",
 	resources.AddonCCMVsphere:             "",
 	resources.AddonClusterAutoscaler:      "",
 	resources.AddonCNICanal:               "",
@@ -65,6 +66,7 @@ var embeddedAddons = map[string]string{
 	resources.AddonCSIGCPComputePD:        "",
 	resources.AddonCSINutanix:             "",
 	resources.AddonCSIOpenStackCinder:     "",
+	resources.AddonCSIStackit:             "",
 	resources.AddonCSIVMwareCloudDirector: "",
 	resources.AddonCSIVsphere:             "",
 	resources.AddonMetricsServer:          "",
@@ -568,6 +570,13 @@ func ensureCSIAddons(s *state.State, addonsToDeploy []addonAction) []addonAction
 				},
 			},
 		)
+	case s.Cluster.CloudProvider.Stackit != nil:
+		addonsToDeploy = append(
+			addonsToDeploy,
+			addonAction{
+				name: resources.AddonCSIStackit,
+			},
+		)
 	case s.Cluster.CloudProvider.VMwareCloudDirector != nil:
 		addonsToDeploy = append(
 			addonsToDeploy,
@@ -668,6 +677,13 @@ func ensureCCMAddons(s *state.State, addonsToDeploy []addonAction) []addonAction
 				supportFn: func() error {
 					return migrateOpenStackCCM(s)
 				},
+			},
+		)
+	case s.Cluster.CloudProvider.Stackit != nil:
+		addonsToDeploy = append(
+			addonsToDeploy,
+			addonAction{
+				name: resources.AddonCCMStackit,
 			},
 		)
 	case s.Cluster.CloudProvider.Vsphere != nil:

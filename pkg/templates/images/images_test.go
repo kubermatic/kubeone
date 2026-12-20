@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/distribution/reference"
@@ -36,6 +37,7 @@ func TestValidateProviders(t *testing.T) {
 		{name: "none", providers: []string{ProviderNone}},
 		{name: "single", providers: []string{"aws"}},
 		{name: "multiple", providers: []string{"aws", "vmwareCloudDirector"}},
+		{name: "stackit", providers: []string{"stackit"}},
 		{name: "unknown", providers: []string{"aws", "foo"}, wantErr: true},
 		{name: "none combined", providers: []string{ProviderNone, "aws"}, wantErr: true},
 	}
@@ -87,6 +89,13 @@ func TestResolverListWithProviders(t *testing.T) {
 			providers: []string{"hetzner", "openstack"},
 			want:      []string{img(HetznerCCM), img(HetznerCSI), img(OpenstackCCM), img(OpenstackCSI), img(Cilium)},
 			notWant:   []string{img(AwsCCM), img(GCPCCM), img(MachineController)},
+		},
+		{
+			name:      "stackit only",
+			filter:    ListFilterOptional,
+			providers: []string{"stackit"},
+			want:      []string{img(StackitCCM), img(StackitCSI), img(StackitCSIProvisioner), img(StackitCSINodeDriverRegistrar)},
+			notWant:   []string{img(OpenstackCCM), img(OpenstackCSI)},
 		},
 	}
 
@@ -174,6 +183,29 @@ func TestAllPinnedImagesExist(t *testing.T) {
 
 			if _, err := crane.Head(digestRef, crane.WithContext(t.Context())); err != nil {
 				t.Errorf("%s: pinned image %q does not exist in the registry: %v", refs[digestRef], digestRef, err)
+			}
+		})
+	}
+}
+
+func TestStackitImagesFollowKubernetesVersion(t *testing.T) {
+	tests := []struct {
+		kubernetesVersion string
+		wantTag           string
+	}{
+		{kubernetesVersion: "1.35.2", wantTag: ":v1.35."},
+		{kubernetesVersion: "1.36.0", wantTag: ":v1.36."},
+		{kubernetesVersion: "1.37.1", wantTag: ":v1.37."},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.kubernetesVersion, func(t *testing.T) {
+			r := NewResolver(WithKubernetesVersionGetter(func() string { return tt.kubernetesVersion }))
+
+			for _, res := range []Resource{StackitCCM, StackitCSI} {
+				if got := r.Get(res); !strings.Contains(got, tt.wantTag) {
+					t.Errorf("%s for Kubernetes %s = %q, want tag %s*", res, tt.kubernetesVersion, got, tt.wantTag)
+				}
 			}
 		})
 	}

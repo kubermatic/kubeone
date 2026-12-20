@@ -1,0 +1,104 @@
+# STACKIT Quickstart Terraform configs
+
+The STACKIT Quickstart Terraform configs can be used to create the needed
+infrastructure for a Kubernetes HA cluster. Check out the following
+[Creating Infrastructure guide][docs-infrastructure] to learn more about how to
+use the configs and how to provision a Kubernetes cluster using KubeOne.
+
+machine-controller doesn't support STACKIT yet, so these configs create no
+worker nodes. `kubeone init` disables machine-controller and
+operating-system-manager in `kubeone.yaml`. In a manifest written by hand, the
+validation rejects stackit clusters without:
+
+```yaml
+machineController:
+  deploy: false
+operatingSystemManager:
+  deploy: false
+```
+
+Workloads run on the control plane nodes after removing their taint:
+
+```sh
+kubectl taint nodes --all node-role.kubernetes.io/control-plane-
+kubectl label nodes --all node.kubernetes.io/exclude-from-external-load-balancers-
+```
+
+The second command lets the cloud controller manager add the nodes as targets of
+`LoadBalancer` services. Worker nodes created outside of these configs can be
+added as `staticWorkers` in `kubeone.yaml`. See
+[docs/stackit.md](../../../docs/stackit.md) for details.
+
+## Bastion Host
+
+By default, no bastion host is created and KubeOne connects to the private
+addresses of the nodes directly. Run KubeOne from a host that can reach the
+cluster network, e.g. a jumphost in a network routed to it. With
+`enable_bastion_host = true`, a bastion host with a public IP is created and
+KubeOne connects through it.
+
+## Operating System
+
+`os` (`ubuntu`, `rockylinux` or `flatcar`) selects the newest image whose name
+matches `image_references`, and the SSH user. `image_id` and `ssh_username`
+override them. There is no public Flatcar image on STACKIT, so `os = "flatcar"`
+needs a Flatcar image shared with the organization, or `image_id`.
+
+KubeOne doesn't disable the automatic Flatcar updates, which reboot the nodes.
+`disable_auto_update = true` disables them through Ignition user data, which is
+only read when a server boots for the first time, so set it before creating the
+servers. Worker nodes created outside of these configs need the same, e.g.:
+
+```sh
+sudo systemctl mask --now update-engine locksmithd
+```
+
+All resources that support labels get `kubeone_cluster_name = <cluster_name>`.
+
+## Usage
+
+Generate the Terraform configs and the KubeOneCluster manifest:
+
+```sh
+kubeone init --provider stackit --cluster-name demo --path ./demo
+cd demo
+```
+
+Set `project_id` in `terraform.tfvars`. Terraform authenticates with a STACKIT
+service account key:
+
+```sh
+export STACKIT_SERVICE_ACCOUNT_KEY_PATH=/path/to/sa_key.json
+terraform init
+terraform apply
+terraform output -json > tf.json
+```
+
+Replace the placeholder `cloudConfig` in `kubeone.yaml` with the output of:
+
+```sh
+terraform output -raw stackit_cloud_config
+```
+
+The cloud controller manager and the CSI driver use the same service account
+key:
+
+```sh
+export STACKIT_SERVICE_ACCOUNT_KEY="$(cat "$STACKIT_SERVICE_ACCOUNT_KEY_PATH")"
+kubeone apply -m kubeone.yaml -t tf.json
+```
+
+Instead of the manifest, the `cloudConfig` can also be put into a credentials
+file passed with `-c`.
+
+Before running `terraform destroy`, run `kubeone reset` to remove the load
+balancers and volumes created by the cluster.
+
+## Kubernetes API Server Load Balancing
+
+The kube-apiserver is exposed through a STACKIT load balancer. Access can be
+restricted with `apiserver_allowed_ip_ranges`. See the
+[Terraform loadbalancers in examples document][docs-tf-loadbalancer].
+
+[docs-infrastructure]: https://docs.kubermatic.com/kubeone/main/guides/using-terraform-configs/
+[docs-tf-loadbalancer]: https://docs.kubermatic.com/kubeone/main/examples/ha-load-balancing/

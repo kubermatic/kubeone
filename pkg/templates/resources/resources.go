@@ -38,6 +38,7 @@ const (
 	AddonCCMNutanix             = "ccm-nutanix"
 	AddonCCMOpenStack           = "ccm-openstack"
 	AddonCCMPacket              = "ccm-packet" // TODO: Remove after deprecation period.
+	AddonCCMStackit             = "ccm-stackit"
 	AddonCCMVsphere             = "ccm-vsphere"
 	AddonClusterAutoscaler      = "cluster-autoscaler"
 	AddonCNICanal               = "cni-canal"
@@ -54,6 +55,7 @@ const (
 	AddonCSIKubeVirt            = "csi-kubevirt"
 	AddonCSINutanix             = "csi-nutanix"
 	AddonCSIOpenStackCinder     = "csi-openstack-cinder"
+	AddonCSIStackit             = "csi-stackit"
 	AddonCSIVMwareCloudDirector = "csi-vmware-cloud-director"
 	AddonCSIVsphere             = "csi-vsphere"
 	AddonMachineController      = "machinecontroller"
@@ -76,6 +78,7 @@ func CloudAddons() []string {
 		AddonCCMHetzner,
 		AddonCCMOpenStack,
 		AddonCCMPacket,
+		AddonCCMStackit,
 		AddonCCMVsphere,
 		AddonCSIExternalSnapshotter,
 		AddonCSIAwsEBS,
@@ -87,6 +90,7 @@ func CloudAddons() []string {
 		AddonCSIKubeVirt,
 		AddonCSINutanix,
 		AddonCSIOpenStackCinder,
+		AddonCSIStackit,
 		AddonCSIVMwareCloudDirector,
 		AddonCSIVsphere,
 	}

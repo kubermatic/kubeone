@@ -224,6 +224,16 @@ const (
 	// Unatttended Upgrades
 	UUApline
 	UUFluo
+
+	// STACKIT CCM and CSI
+	StackitCCM
+	StackitCSI
+	StackitCSIAttacher
+	StackitCSIProvisioner
+	StackitCSIResizer
+	StackitCSISnapshotter
+	StackitCSILivenessProbe
+	StackitCSINodeDriverRegistrar
 )
 
 func FindResource(name string) (Resource, error) {
@@ -338,6 +348,26 @@ func optionalResources() map[Resource]map[string]string {
 		OpenstackCSIProvisioner:        {"*": "registry.k8s.io/sig-storage/csi-provisioner:v5.3.0@sha256:bb057f866177d5f4139a1527e594499cbe0feeb67b63aaca8679dfdf0a6016f9"},
 		OpenstackCSIResizer:            {"*": "registry.k8s.io/sig-storage/csi-resizer:v1.14.0@sha256:5e7cbb63fd497fa913caa21fee1a69f727c220c6fa83c5f8bb0995e2ad73a474"},
 		OpenstackCSISnapshotter:        {"*": "registry.k8s.io/sig-storage/csi-snapshotter:v8.4.0@sha256:c7e0a3718832b6197ce8b29fefb3fed3d84f4fbcdf08f4606140dbec2566501d"},
+
+		// STACKIT CCM
+		StackitCCM: {
+			"1.35.x":    "ghcr.io/stackitcloud/cloud-provider-stackit/cloud-controller-manager:v1.35.12@sha256:a0c8e9e083fe674977637ab04b3dd265d1c2d348b6ca4ecebd03b362a4cb852f",
+			"1.36.x":    "ghcr.io/stackitcloud/cloud-provider-stackit/cloud-controller-manager:v1.36.9@sha256:b30352589d2168a09af51d44222ab94c340048b4e5d35fd950616f26162ecd93",
+			">= 1.37.x": "ghcr.io/stackitcloud/cloud-provider-stackit/cloud-controller-manager:v1.37.4@sha256:5043d5da4cffc9178bba2c7ee8e7f765aa5f171e4bcec09c7f656180c71bd3f3",
+		},
+
+		// STACKIT CSI
+		StackitCSI: {
+			"1.35.x":    "ghcr.io/stackitcloud/cloud-provider-stackit/stackit-csi-plugin:v1.35.12@sha256:45e0e2299f4938704ca10315c25fd02a150b9a6fc0e9b0fe9d95191453fb9c65",
+			"1.36.x":    "ghcr.io/stackitcloud/cloud-provider-stackit/stackit-csi-plugin:v1.36.9@sha256:3640dcf27c373d3e797b57b0d215a652b78f60a09cebbab2111bfff3408b0fff",
+			">= 1.37.x": "ghcr.io/stackitcloud/cloud-provider-stackit/stackit-csi-plugin:v1.37.4@sha256:55c2e4e70ab0dbfc4720aeaa34ee15fcdae2aaad93da7bd1be8ded0047c430e5",
+		},
+		StackitCSIAttacher:            {"*": "registry.k8s.io/sig-storage/csi-attacher:v4.11.0@sha256:b74b05b39501565022883fc128002b4cb857a7bb6c858606bcb3fdedba0b0b80"},
+		StackitCSIProvisioner:         {"*": "registry.k8s.io/sig-storage/csi-provisioner:v6.1.1@sha256:d992c36d4ddd6dfa37c81b487e5a673920e1360e2977eb779051df8da1c5787d"},
+		StackitCSIResizer:             {"*": "registry.k8s.io/sig-storage/csi-resizer:v2.1.0@sha256:589e525cddef6d768e68da1f0bc9ffd0a24bf3add3dd010648eb7189976fde79"},
+		StackitCSISnapshotter:         {"*": "registry.k8s.io/sig-storage/csi-snapshotter:v8.4.0@sha256:c7e0a3718832b6197ce8b29fefb3fed3d84f4fbcdf08f4606140dbec2566501d"},
+		StackitCSILivenessProbe:       {"*": "registry.k8s.io/sig-storage/livenessprobe:v2.18.0@sha256:c4cc074199c045dd73ab85f28897e2a32f4d6f38ffdba4f3b13b8007ccbd3570"},
+		StackitCSINodeDriverRegistrar: {"*": "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0@sha256:ab482308a4921e28a6df09a16ab99a457e9af9641ff44fb1be1a690d07ce8b70"},
 
 		// Equinix Metal CCM
 		EquinixMetalCCM: {"*": "quay.io/equinix-oss/cloud-provider-equinix-metal:v3.8.1@sha256:489474abe43eefceca9fd53a305c071d4f5dfb25f08a771f2450553dd01b785a"},
@@ -557,6 +587,16 @@ func providerResources() map[string][]Resource {
 			OpenstackCSIProvisioner,
 			OpenstackCSIResizer,
 			OpenstackCSISnapshotter,
+		},
+		"stackit": {
+			StackitCCM,
+			StackitCSI,
+			StackitCSIAttacher,
+			StackitCSIProvisioner,
+			StackitCSIResizer,
+			StackitCSISnapshotter,
+			StackitCSILivenessProbe,
+			StackitCSINodeDriverRegistrar,
 		},
 		"vmwareCloudDirector": {
 			VMwareCloudDirectorCSI,

@@ -71,6 +71,7 @@ const (
 	OpenStackApplicationCredentialSecret = "OS_APPLICATION_CREDENTIAL_SECRET"
 	EquinixMetalAuthToken                = "METAL_AUTH_TOKEN" //nolint:gosec
 	EquinixMetalProjectID                = "METAL_PROJECT_ID"
+	StackitServiceAccountKey             = "STACKIT_SERVICE_ACCOUNT_KEY" //nolint:gosec
 	// TODO: Remove Packet env vars after deprecation period.
 	PacketAPIKey    = "PACKET_API_KEY"    //nolint:gosec
 	PacketProjectID = "PACKET_PROJECT_ID" //nolint:gosec
@@ -125,6 +126,7 @@ var allKeys = []string{
 	OpenStackUserName,
 	EquinixMetalAuthToken,
 	EquinixMetalProjectID,
+	StackitServiceAccountKey,
 	PacketAPIKey,
 	PacketProjectID,
 	VSphereAddress,
@@ -305,6 +307,10 @@ func ProviderCredentials(cloudProvider kubeoneapi.CloudProviderSpec, credentials
 			{Name: OpenStackTenantID},
 			{Name: OpenStackTenantName},
 		}, openstackValidationFunc)
+	case cloudProvider.Stackit != nil:
+		return credentialsFinder.parseCredentialVariables([]ProviderEnvironmentVariable{
+			{Name: StackitServiceAccountKey},
+		}, defaultValidationFunc)
 	case cloudProvider.EquinixMetal != nil:
 		return credentialsFinder.equinixmetal()
 	case cloudProvider.VMwareCloudDirector != nil:

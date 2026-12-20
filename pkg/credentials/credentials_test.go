@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 
+	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 	"k8c.io/kubeone/pkg/fail"
 )
 
@@ -496,6 +497,66 @@ addonParams: |
 
 			if !reflect.DeepEqual(got, tcase.want) {
 				t.Errorf("AddonParams() = %#v, want %#v", got, tcase.want)
+			}
+		})
+	}
+}
+
+func TestStackitProviderCredentials(t *testing.T) {
+	cloudProvider := kubeoneapi.CloudProviderSpec{Stackit: &kubeoneapi.StackitSpec{}}
+
+	tests := []struct {
+		name            string
+		credentialsFile string
+		env             string
+		credentialsType Type
+		want            string
+		wantErr         bool
+	}{
+		{
+			name:            "key from credentials file",
+			credentialsFile: "STACKIT_SERVICE_ACCOUNT_KEY: '{\"id\":\"file\"}'\n",
+			credentialsType: TypeCCM,
+			want:            `{"id":"file"}`,
+		},
+		{
+			name:            "key from environment",
+			env:             `{"id":"env"}`,
+			credentialsType: TypeUniversal,
+			want:            `{"id":"env"}`,
+		},
+		{
+			name:            "CCM specific key takes precedence",
+			credentialsFile: "STACKIT_SERVICE_ACCOUNT_KEY: universal\nCCM_STACKIT_SERVICE_ACCOUNT_KEY: ccm\n",
+			credentialsType: TypeCCM,
+			want:            "ccm",
+		},
+		{
+			name:            "missing key",
+			credentialsType: TypeCCM,
+			wantErr:         true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(StackitServiceAccountKey, tt.env)
+			t.Setenv(string(TypeCCM)+"_"+StackitServiceAccountKey, "")
+
+			var credentialsFilePath string
+			if tt.credentialsFile != "" {
+				credentialsFilePath = filepath.Join(t.TempDir(), "credentials.yaml")
+				if err := os.WriteFile(credentialsFilePath, []byte(tt.credentialsFile), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			got, err := ProviderCredentials(cloudProvider, credentialsFilePath, tt.credentialsType)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ProviderCredentials() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got[StackitServiceAccountKey] != tt.want {
+				t.Errorf("%s = %q, want %q", StackitServiceAccountKey, got[StackitServiceAccountKey], tt.want)
 			}
 		})
 	}

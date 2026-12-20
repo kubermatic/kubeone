@@ -39,6 +39,7 @@ clusterNetwork:
       # * GCE - 1410 (GCE specific 1460 bytes - 50 VXLAN bytes)
       # * Hetzner - 1400 (Hetzner specific 1450 bytes - 50 VXLAN bytes)
       # * OpenStack - 1400 (OpenStack specific 1450 bytes - 50 VXLAN bytes)
+      # * STACKIT - 1400 (OpenStack based, 1450 bytes - 50 VXLAN bytes)
       # * Default - 1450
       mtu: 1450
     # cilium:
@@ -64,6 +65,7 @@ cloudProvider:
   # hetzner:
   #   networkID: ""
   # openstack: {}
+  # stackit: {} # requires cloudConfig and static workers (machineController.deploy: false)
   # equinixmetal: {}
   # vsphere: {}
   # none: {}

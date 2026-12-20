@@ -417,3 +417,47 @@ func TestKubeOneCluster_IsExternal(t *testing.T) {
 		})
 	}
 }
+
+func TestCloudProviderSpec_StackitRegion(t *testing.T) {
+	tests := []struct {
+		name        string
+		cloudConfig string
+		want        string
+		wantErr     bool
+	}{
+		{
+			name:        "region set",
+			cloudConfig: "global:\n  projectId: test\n  region: eu01\nloadBalancer:\n  networkId: net\n",
+			want:        "eu01",
+		},
+		{
+			name:        "region missing",
+			cloudConfig: "global:\n  projectId: test\n",
+			wantErr:     true,
+		},
+		{
+			name:        "empty cloudConfig",
+			cloudConfig: "",
+			wantErr:     true,
+		},
+		{
+			name:        "invalid YAML",
+			cloudConfig: "global: [",
+			wantErr:     true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := CloudProviderSpec{Stackit: &StackitSpec{}, CloudConfig: tt.cloudConfig}
+
+			got, err := p.StackitRegion()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("StackitRegion() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("StackitRegion() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
