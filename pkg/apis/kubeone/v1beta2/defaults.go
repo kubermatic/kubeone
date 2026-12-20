@@ -197,6 +197,7 @@ func SetDefaults_ContainerRuntime(obj *KubeOneCluster) {
 	}
 }
 
+//nolint:gocyclo
 func SetDefaults_ClusterNetwork(obj *KubeOneCluster) {
 	if obj.ClusterNetwork.IPFamily == "" {
 		obj.ClusterNetwork.IPFamily = IPFamilyIPv4
