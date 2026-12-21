@@ -23,8 +23,6 @@ endpoint. You must provide `apiEndpoint.host` yourself (see
   (`open-vm-tools`) installed. Ubuntu, Rocky Linux and RHEL are supported.
   Flatcar is **not** supported for managed control-plane nodes yet.
 - DHCP on the VM network(s). The vSphere provider doesn't configure static IPs.
-- `genisoimage` or `mkisofs` installed on the machine running `kubeone`. The
-  cloud-init ISO is built locally and uploaded to the datastore.
 - A DNS name, VIP or external load balancer to serve as the API endpoint.
 
 ## Configuration
