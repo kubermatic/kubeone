@@ -1,3 +1,13 @@
+# [v1.14.6](https://github.com/kubermatic/kubeone/releases/tag/v1.14.6) - 2026-12-23
+
+## Changelog since v1.14.5
+
+## Changes by Kind
+
+### Updates
+
+- Bump OSM to v1.11.10 (#[4379](https://github.com/kubermatic/kubeone/pull/4379)), [@kron4eg](https://github.com/kron4eg))
+
 # [v1.14.5](https://github.com/kubermatic/kubeone/releases/tag/v1.14.5) - 2026-12-15
 
 ## Changelog since v1.14.4
