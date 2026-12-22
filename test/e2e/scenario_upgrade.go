@@ -37,7 +37,7 @@ import (
 )
 
 const (
-	kubeoneStableBaseRef = "release/v1.14"
+	kubeoneStableBaseRef = "release/v1.15"
 )
 
 type scenarioUpgrade struct {
