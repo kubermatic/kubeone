@@ -90,23 +90,26 @@ func UpdateEncryptionConfigDecryptOnly(config *apiserverconfigv1.EncryptionConfi
 	return nil
 }
 
+// UpdateEncryptionConfigWithNewKey adds a new key as the first one, which makes it the key used for encryption. All
+// existing keys are kept: if a previous rotation was interrupted there is more than one, and any of them might still
+// be needed to decrypt some secrets.
 func UpdateEncryptionConfigWithNewKey(config *apiserverconfigv1.EncryptionConfiguration) error {
 	secret, err := generateAESCBCSecret()
 	if err != nil {
 		return err
 	}
+
+	keys := []apiserverconfigv1.Key{
+		{
+			Name:   fmt.Sprintf("kubeone-%s", utilrand.String(6)),
+			Secret: secret,
+		},
+	}
+	keys = append(keys, config.Resources[0].Providers[0].AESCBC.Keys...)
+
 	config.Resources[0].Providers = []apiserverconfigv1.ProviderConfiguration{
 		{
-			AESCBC: &apiserverconfigv1.AESConfiguration{
-				Keys: []apiserverconfigv1.Key{
-					{
-						Name:   fmt.Sprintf("kubeone-%s", utilrand.String(6)),
-						Secret: secret,
-					},
-
-					config.Resources[0].Providers[0].AESCBC.Keys[len(config.Resources[0].Providers[0].AESCBC.Keys)-1],
-				},
-			},
+			AESCBC: &apiserverconfigv1.AESConfiguration{Keys: keys},
 		},
 		{
 			Identity: &apiserverconfigv1.IdentityConfiguration{},
