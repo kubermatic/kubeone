@@ -90,33 +90,30 @@ func UpdateEncryptionConfigDecryptOnly(config *apiserverconfigv1.EncryptionConfi
 	return nil
 }
 
-// UpdateEncryptionConfigWithNewKey adds a new key as the first one, which makes it the key used for encryption. All
-// existing keys are kept: if a previous rotation was interrupted there is more than one, and any of them might still
-// be needed to decrypt some secrets.
+// UpdateEncryptionConfigWithNewKey adds a new key as the last one, so that it can be used for decryption, but not yet
+// for encryption. All existing keys are kept: if a previous rotation was interrupted there is more than one, and any of
+// them might still be needed to decrypt some secrets.
 func UpdateEncryptionConfigWithNewKey(config *apiserverconfigv1.EncryptionConfiguration) error {
 	secret, err := generateAESCBCSecret()
 	if err != nil {
 		return err
 	}
 
-	keys := []apiserverconfigv1.Key{
-		{
-			Name:   fmt.Sprintf("kubeone-%s", utilrand.String(6)),
-			Secret: secret,
-		},
-	}
-	keys = append(keys, config.Resources[0].Providers[0].AESCBC.Keys...)
-
-	config.Resources[0].Providers = []apiserverconfigv1.ProviderConfiguration{
-		{
-			AESCBC: &apiserverconfigv1.AESConfiguration{Keys: keys},
-		},
-		{
-			Identity: &apiserverconfigv1.IdentityConfiguration{},
-		},
-	}
+	aescbc := config.Resources[0].Providers[0].AESCBC
+	aescbc.Keys = append(aescbc.Keys, apiserverconfigv1.Key{
+		Name:   fmt.Sprintf("kubeone-%s", utilrand.String(6)),
+		Secret: secret,
+	})
 
 	return nil
+}
+
+// UpdateEncryptionConfigPromoteNewKey moves the last key, added by UpdateEncryptionConfigWithNewKey, to the first
+// position, which makes it the key used for encryption.
+func UpdateEncryptionConfigPromoteNewKey(config *apiserverconfigv1.EncryptionConfiguration) {
+	aescbc := config.Resources[0].Providers[0].AESCBC
+	last := len(aescbc.Keys) - 1
+	aescbc.Keys = append([]apiserverconfigv1.Key{aescbc.Keys[last]}, aescbc.Keys[:last]...)
 }
 
 func UpdateEncryptionConfigRemoveOldKey(config *apiserverconfigv1.EncryptionConfiguration) {

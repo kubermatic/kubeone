@@ -672,7 +672,17 @@ func WithRotateKey(t Tasks) Tasks {
 			{
 				Fn:          uploadEncryptionConfigurationWithNewKey,
 				Operation:   "uploading encryption providers configuration",
-				Description: "upload updated Encryption Providers configuration file",
+				Description: "add new key to the Encryption Providers configuration file",
+			},
+			{
+				Fn:          forceRestartKubeAPIServer,
+				Operation:   "restarting KubeAPI",
+				Description: "restart KubeAPI containers",
+			},
+			{
+				Fn:          uploadEncryptionConfigurationWithPromotedKey,
+				Operation:   "uploading encryption providers configuration",
+				Description: "use new key for encryption in the Encryption Providers configuration file",
 			},
 			{
 				Fn:          forceRestartKubeAPIServer,

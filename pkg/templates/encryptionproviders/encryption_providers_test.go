@@ -23,7 +23,7 @@ import (
 	apiserverconfigv1 "k8s.io/apiserver/pkg/apis/apiserver/v1"
 )
 
-func TestUpdateEncryptionConfigWithNewKey(t *testing.T) {
+func TestUpdateEncryptionConfigKeyRotation(t *testing.T) {
 	tests := []struct {
 		name     string
 		existing []apiserverconfigv1.Key
@@ -53,12 +53,18 @@ func TestUpdateEncryptionConfigWithNewKey(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			keys := config.Resources[0].Providers[0].AESCBC.Keys
-			if slices.Contains(tt.existing, keys[0]) {
-				t.Errorf("first key is %q, want a new key", keys[0].Name)
+			// The new key must not be used for encryption yet.
+			keys := slices.Clone(config.Resources[0].Providers[0].AESCBC.Keys)
+			if len(keys) != len(tt.existing)+1 || !slices.Equal(keys[:len(tt.existing)], tt.existing) {
+				t.Fatalf("got %d keys, want all %d existing keys followed by the new one", len(keys), len(tt.existing))
 			}
-			if !slices.Equal(keys[1:], tt.existing) {
-				t.Errorf("existing keys are not kept, got %d keys, want the new key followed by all %d existing ones", len(keys), len(tt.existing))
+			newKey := keys[len(keys)-1]
+
+			UpdateEncryptionConfigPromoteNewKey(config)
+
+			keys = config.Resources[0].Providers[0].AESCBC.Keys
+			if keys[0] != newKey || !slices.Equal(keys[1:], tt.existing) {
+				t.Errorf("want the new key followed by all %d existing keys", len(tt.existing))
 			}
 		})
 	}

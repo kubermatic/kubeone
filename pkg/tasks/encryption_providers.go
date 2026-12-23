@@ -102,7 +102,22 @@ func uploadIdentityFirstEncryptionConfiguration(s *state.State) error {
 	return s.RunTaskOnControlPlane(pushEncryptionConfigurationOnNode, state.RunParallel)
 }
 
+// uploadEncryptionConfigurationWithNewKey adds a new key that is only used for decryption. All kube-apiservers have to
+// know the new key before any of them encrypts with it.
 func uploadEncryptionConfigurationWithNewKey(s *state.State) error {
+	return uploadUpdatedEncryptionConfiguration(s, encryptionproviders.UpdateEncryptionConfigWithNewKey)
+}
+
+// uploadEncryptionConfigurationWithPromotedKey makes the new key the one used for encryption.
+func uploadEncryptionConfigurationWithPromotedKey(s *state.State) error {
+	return uploadUpdatedEncryptionConfiguration(s, func(config *apiserverconfigv1.EncryptionConfiguration) error {
+		encryptionproviders.UpdateEncryptionConfigPromoteNewKey(config)
+
+		return nil
+	})
+}
+
+func uploadUpdatedEncryptionConfiguration(s *state.State, update func(*apiserverconfigv1.EncryptionConfiguration) error) error {
 	s.Logger.Infof("Uploading EncryptionProviders configuration file...")
 
 	if ec := s.LiveCluster.EncryptionConfiguration; ec == nil || ec.Config == nil {
@@ -112,10 +127,10 @@ func uploadEncryptionConfigurationWithNewKey(s *state.State) error {
 		}
 	}
 
-	// The task is retried if the upload fails. Work on a copy, so that a retry doesn't add one more key.
+	// The task is retried if the upload fails. Work on a copy, so that a retry doesn't update the configuration twice.
 	newConfig := s.LiveCluster.EncryptionConfiguration.Config.DeepCopy()
 
-	if err := encryptionproviders.UpdateEncryptionConfigWithNewKey(newConfig); err != nil {
+	if err := update(newConfig); err != nil {
 		return err
 	}
 
