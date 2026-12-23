@@ -64,16 +64,16 @@ var kubeconfigFilesWithCA = []string{
 	kubeletConfPath,
 }
 
-var waitForControllerManagerRestartScript = heredoc.Doc(`
+var waitForContainerRestartScript = heredoc.Doc(`
 	old="{{ .OLD }}"
 	for i in $(seq 1 60); do
-		id=$(sudo crictl ps --name=kube-controller-manager --state=running -q | head -n1)
+		id=$(sudo crictl ps --name={{ .NAME }} --state=running -q | head -n1)
 		if [ -n "$id" ] && [ "$id" != "$old" ]; then
 			exit 0
 		fi
 		sleep 3
 	done
-	echo "timed out waiting for kube-controller-manager to restart" >&2
+	echo "timed out waiting for {{ .NAME }} to restart" >&2
 	exit 1
 `)
 
@@ -253,7 +253,10 @@ func setControllerManagerSigningFiles(s *state.State, certFile, keyFile string) 
 		return fail.SSH(err, "replacing %s", kubeControllerManagerManifest)
 	}
 
-	_, _, err = s.Runner.Run(waitForControllerManagerRestartScript, runner.TemplateVariables{"OLD": strings.TrimSpace(oldID)})
+	_, _, err = s.Runner.Run(waitForContainerRestartScript, runner.TemplateVariables{
+		"NAME": "kube-controller-manager",
+		"OLD":  strings.TrimSpace(oldID),
+	})
 
 	return fail.SSH(err, "waiting for kube-controller-manager to restart")
 }

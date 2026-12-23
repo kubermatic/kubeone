@@ -23,6 +23,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/pkg/errors"
+
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 	"k8c.io/kubeone/pkg/certificate/cabundle"
 	"k8c.io/kubeone/pkg/executor"
@@ -54,9 +56,31 @@ func forceRestartKubeAPIServer(s *state.State) error {
 	s.Logger.Infoln("Restarting API servers...")
 
 	return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
-		_, _, err := s.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{"NAME": "kube-apiserver"})
+		oldID, _, err := s.Runner.RunRaw("sudo crictl ps --name=kube-apiserver --state=running -q | head -n1")
+		if err != nil {
+			return fail.SSH(err, "getting kube-apiserver container ID")
+		}
+
+		oldID = strings.TrimSpace(oldID)
+		if oldID == "" {
+			return fail.RuntimeError{
+				Op:  "getting kube-apiserver container ID",
+				Err: errors.New("container is not running"),
+			}
+		}
+
+		_, _, err = s.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{"NAME": "kube-apiserver"})
 		if err != nil {
 			return fail.SSH(err, "restarting kube-apiserver")
+		}
+
+		// The restart script doesn't fail if the container can't be stopped, and the old kube-apiserver is healthy too.
+		_, _, err = s.Runner.Run(waitForContainerRestartScript, runner.TemplateVariables{
+			"NAME": "kube-apiserver",
+			"OLD":  oldID,
+		})
+		if err != nil {
+			return fail.SSH(err, "waiting for kube-apiserver to restart")
 		}
 
 		return waitForAPIServerHealthy(s, node)
