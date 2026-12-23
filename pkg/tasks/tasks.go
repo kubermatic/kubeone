@@ -610,7 +610,7 @@ func WithDisableEncryptionProviders(t Tasks, customConfig bool) Tasks {
 			Description: "upload updated Encryption Providers configuration file",
 		},
 		{
-			Fn:          restartKubeAPIServer,
+			Fn:          forceRestartKubeAPIServer,
 			Operation:   "restarting kube-apiserver pods",
 			Description: "restart KubeAPI containers",
 		},
@@ -640,7 +640,7 @@ func WithRewriteSecrets(t Tasks) Tasks {
 func WithCustomEncryptionConfigUpdated(t Tasks) Tasks {
 	return t.append(Tasks{
 		{
-			Fn:          restartKubeAPIServer,
+			Fn:          forceRestartKubeAPIServer,
 			Operation:   "restarting KubeAPI",
 			Description: "restart KubeAPI containers",
 		},
@@ -675,7 +675,7 @@ func WithRotateKey(t Tasks) Tasks {
 				Description: "upload updated Encryption Providers configuration file",
 			},
 			{
-				Fn:          restartKubeAPIServer,
+				Fn:          forceRestartKubeAPIServer,
 				Operation:   "restarting KubeAPI",
 				Description: "restart KubeAPI containers",
 			},
@@ -690,7 +690,7 @@ func WithRotateKey(t Tasks) Tasks {
 				Description: "upload updated Encryption Providers configuration file",
 			},
 			{
-				Fn:          restartKubeAPIServer,
+				Fn:          forceRestartKubeAPIServer,
 				Operation:   "restarting kube-apiserver pods",
 				Description: "restart KubeAPI containers",
 			},

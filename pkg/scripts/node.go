@@ -55,17 +55,12 @@ var (
 		set +e
 		apiserver_id=$(sudo crictl ps --name=kube-apiserver -q)
 		[ -z "$apiserver_id" ] && exit 1
-	{{ if .ENSURE }}
-		sudo crictl rm "$apiserver_id"
-		sleep 30
-	{{ else }}
 		sudo crictl logs "$apiserver_id" > /tmp/kube-apiserver.log 2>&1
 		if sudo grep -q "etcdserver: no leader\|failed to open log file" /tmp/kube-apiserver.log; then
 			sudo crictl stop "$apiserver_id"
 			sudo crictl rm "$apiserver_id"
 			sleep 10
 		fi
-	{{ end }}
 	`)
 
 	restartKubeletTemplate = heredoc.Doc(`
@@ -81,10 +76,9 @@ func Hostname() string {
 	return hostnameScript
 }
 
-func RestartKubeAPIServerCrictl(ensure bool) (string, error) {
-	result, err := Render(restartKubeAPIServerCrictlTemplate, Data{
-		"ENSURE": ensure,
-	})
+// RestartKubeAPIServerCrictl returns a script that restarts kube-apiserver only if its logs show that it's unhealthy.
+func RestartKubeAPIServerCrictl() (string, error) {
+	result, err := Render(restartKubeAPIServerCrictlTemplate, nil)
 
 	return result, fail.Runtime(err, "rendering restartKubeAPIServerCrictlTemplate script")
 }

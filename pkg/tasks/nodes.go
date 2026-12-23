@@ -27,6 +27,7 @@ import (
 	"k8c.io/kubeone/pkg/certificate/cabundle"
 	"k8c.io/kubeone/pkg/executor"
 	"k8c.io/kubeone/pkg/fail"
+	"k8c.io/kubeone/pkg/runner"
 	"k8c.io/kubeone/pkg/scripts"
 	"k8c.io/kubeone/pkg/state"
 
@@ -46,6 +47,22 @@ func restartKubeAPIServer(s *state.State) error {
 	}, state.RunSequentially)
 }
 
+// forceRestartKubeAPIServer restarts kube-apiserver on all control plane nodes, one at a time, even if it's healthy.
+// Use it when kube-apiserver has to load a changed configuration file, restartKubeAPIServer doesn't restart a healthy
+// kube-apiserver.
+func forceRestartKubeAPIServer(s *state.State) error {
+	s.Logger.Infoln("Restarting API servers...")
+
+	return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
+		_, _, err := s.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{"NAME": "kube-apiserver"})
+		if err != nil {
+			return fail.SSH(err, "restarting kube-apiserver")
+		}
+
+		return waitForAPIServerHealthy(s, node)
+	}, state.RunSequentially)
+}
+
 func restartKubeAPIServerOnOS(s *state.State, node kubeoneapi.HostConfig) error {
 	return runOnOS(s, node.OperatingSystem, map[kubeoneapi.OperatingSystemName]runOnOSFn{
 		kubeoneapi.OperatingSystemNameCentOS:     restartKubeAPIServerCrictl,
@@ -58,7 +75,7 @@ func restartKubeAPIServerOnOS(s *state.State, node kubeoneapi.HostConfig) error 
 }
 
 func restartKubeAPIServerCrictl(s *state.State) error {
-	cmd, err := scripts.RestartKubeAPIServerCrictl(false)
+	cmd, err := scripts.RestartKubeAPIServerCrictl()
 	if err != nil {
 		return err
 	}
