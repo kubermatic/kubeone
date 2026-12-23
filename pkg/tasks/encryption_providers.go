@@ -112,18 +112,27 @@ func uploadEncryptionConfigurationWithNewKey(s *state.State) error {
 		}
 	}
 
-	if err := encryptionproviders.UpdateEncryptionConfigWithNewKey(s.LiveCluster.EncryptionConfiguration.Config); err != nil {
+	// The task is retried if the upload fails. Work on a copy, so that a retry doesn't add one more key.
+	newConfig := s.LiveCluster.EncryptionConfiguration.Config.DeepCopy()
+
+	if err := encryptionproviders.UpdateEncryptionConfigWithNewKey(newConfig); err != nil {
 		return err
 	}
 
-	config, err := templates.KubernetesToYAML([]runtime.Object{s.LiveCluster.EncryptionConfiguration.Config})
+	config, err := templates.KubernetesToYAML([]runtime.Object{newConfig})
 	if err != nil {
 		return err
 	}
 
 	s.Configuration.AddFile("cfg/encryption-providers.yaml", config)
 
-	return s.RunTaskOnControlPlane(pushEncryptionConfigurationOnNode, state.RunParallel)
+	if err := s.RunTaskOnControlPlane(pushEncryptionConfigurationOnNode, state.RunParallel); err != nil {
+		return err
+	}
+
+	s.LiveCluster.EncryptionConfiguration.Config = newConfig
+
+	return nil
 }
 
 func uploadEncryptionConfigurationWithoutOldKey(s *state.State) error {
