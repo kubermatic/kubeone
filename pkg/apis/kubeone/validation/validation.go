@@ -36,6 +36,7 @@ import (
 	"k8c.io/kubeone/pkg/semverutil"
 	digitaloceantypes "k8c.io/machine-controller/sdk/cloudprovider/digitalocean"
 	gcetypes "k8c.io/machine-controller/sdk/cloudprovider/gce"
+	vspheretypes "k8c.io/machine-controller/sdk/cloudprovider/vsphere"
 	"k8c.io/machine-controller/sdk/jsonutil"
 
 	corev1 "k8s.io/api/core/v1"
@@ -392,6 +393,7 @@ func ValidateCloudProviderSpec(cluster kubeoneapi.KubeOneCluster, fldPath *field
 			allErrs = append(allErrs, field.Required(fldPath.Child("csiConfig"), ".cloudProvider.csiConfig is required for vSphere provider"))
 		}
 		providerFound = true
+		allErrs = append(allErrs, validateVsphereControlPlane(cluster)...)
 	}
 	if providerSpec.None != nil {
 		if providerFound {
@@ -590,6 +592,60 @@ func validateAzureSpec(azureSpec *kubeoneapi.AzureSpec, fldPath *field.Path) fie
 var digitalOceanSupportedOperatingSystems = []string{
 	string(kubeoneapi.OperatingSystemNameUbuntu),
 	string(kubeoneapi.OperatingSystemNameRockyLinux),
+}
+
+// vsphereUnsupportedOperatingSystems lists operating systems that can't be
+// used for vSphere managed control plane nodes: the vSphere driver passes
+// Flatcar user data as Ignition config, but KubeOne renders cloud-config.
+var vsphereUnsupportedOperatingSystems = []kubeoneapi.OperatingSystemName{
+	kubeoneapi.OperatingSystemNameFlatcar,
+}
+
+func validateVsphereControlPlane(cluster kubeoneapi.KubeOneCluster) field.ErrorList {
+	var allErrs field.ErrorList
+
+	nodeSets := cluster.ControlPlane.NodeSets
+	if len(nodeSets) == 0 {
+		return allErrs
+	}
+
+	// vSphere has no load balancer, so the API endpoint must be provided.
+	if len(cluster.APIEndpoint.Host) == 0 {
+		allErrs = append(allErrs, field.Required(field.NewPath("apiEndpoint", "host"),
+			".apiEndpoint.host is required when using vSphere managed control plane"))
+	}
+
+	nodeSetsFld := field.NewPath("controlPlane", "nodeSets")
+	for i, ns := range nodeSets {
+		nsFld := nodeSetsFld.Index(i)
+
+		if slices.Contains(vsphereUnsupportedOperatingSystems, ns.OperatingSystem) {
+			allErrs = append(allErrs, field.Invalid(nsFld.Child("operatingSystem"), ns.OperatingSystem, "operating system is not supported for vSphere managed control plane"))
+		}
+
+		var rawConfig vspheretypes.RawConfig
+		if err := jsonutil.StrictUnmarshal(ns.CloudProviderSpec, &rawConfig); err != nil {
+			allErrs = append(allErrs, field.Invalid(nsFld.Child("cloudProviderSpec"), string(ns.CloudProviderSpec), fmt.Sprintf("invalid vsphere cloudProviderSpec: %v", err)))
+
+			continue
+		}
+
+		specFld := nsFld.Child("cloudProviderSpec")
+		if rawConfig.Username.Value != "" || rawConfig.Password.Value != "" {
+			allErrs = append(allErrs, field.Forbidden(specFld, "username and password must not be set in the config, use VSPHERE_USER and VSPHERE_PASSWORD credentials instead"))
+		}
+		if rawConfig.TemplateVMName.Value == "" {
+			allErrs = append(allErrs, field.Required(specFld.Child("templateVMName"), "templateVMName is required"))
+		}
+		if rawConfig.Datacenter.Value == "" {
+			allErrs = append(allErrs, field.Required(specFld.Child("datacenter"), "datacenter is required"))
+		}
+		if rawConfig.Datastore.Value == "" && rawConfig.DatastoreCluster.Value == "" {
+			allErrs = append(allErrs, field.Required(specFld.Child("datastore"), "one of datastore or datastoreCluster is required"))
+		}
+	}
+
+	return allErrs
 }
 
 func validateDigitalOceanSpec(doSpec *kubeoneapi.DigitalOceanSpec, clusterName string, nodeSets []kubeoneapi.NodeSet, fldPath *field.Path) field.ErrorList {

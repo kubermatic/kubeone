@@ -30,6 +30,7 @@ import (
 	_ "k8c.io/kubeone/pkg/cloudprovider/hetzner"      // register control plane provider
 	_ "k8c.io/kubeone/pkg/cloudprovider/kubevirt"     // register control plane provider
 	_ "k8c.io/kubeone/pkg/cloudprovider/openstack"    // register control plane provider
+	_ "k8c.io/kubeone/pkg/cloudprovider/vsphere"      // register control plane provider
 	"k8c.io/kubeone/pkg/fail"
 	"k8c.io/kubeone/pkg/state"
 )
