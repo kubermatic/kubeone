@@ -1794,7 +1794,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -1824,7 +1824,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -1854,7 +1854,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -1884,7 +1884,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -1916,7 +1916,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -1948,7 +1948,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -1978,7 +1978,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2008,7 +2008,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2038,7 +2038,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2070,7 +2070,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2102,7 +2102,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2134,7 +2134,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2166,7 +2166,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2196,7 +2196,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2226,7 +2226,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2259,7 +2259,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2291,7 +2291,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2321,7 +2321,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2351,7 +2351,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2383,7 +2383,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2415,7 +2415,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2445,7 +2445,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2475,7 +2475,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2505,7 +2505,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2537,7 +2537,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2569,7 +2569,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2599,7 +2599,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2629,7 +2629,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2659,7 +2659,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2691,7 +2691,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2723,7 +2723,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2755,7 +2755,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2787,7 +2787,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2817,7 +2817,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2847,7 +2847,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2880,7 +2880,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2912,7 +2912,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2942,7 +2942,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -2972,7 +2972,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -3004,7 +3004,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6000,7 +6000,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6030,7 +6030,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6060,7 +6060,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6092,7 +6092,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6124,7 +6124,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6154,7 +6154,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6184,7 +6184,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6214,7 +6214,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6246,7 +6246,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6278,7 +6278,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6310,7 +6310,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6342,7 +6342,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6372,7 +6372,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6402,7 +6402,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6435,7 +6435,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6467,7 +6467,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6497,7 +6497,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6527,7 +6527,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6559,7 +6559,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6591,7 +6591,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6621,7 +6621,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6651,7 +6651,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6683,7 +6683,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6715,7 +6715,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6745,7 +6745,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6775,7 +6775,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6805,7 +6805,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6837,7 +6837,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6869,7 +6869,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6901,7 +6901,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6933,7 +6933,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6963,7 +6963,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -6993,7 +6993,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -7026,7 +7026,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -7058,7 +7058,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -7088,7 +7088,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -7118,7 +7118,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
@@ -7150,7 +7150,7 @@ presubmits:
   decoration_config:
     timeout: 210m
   extra_refs:
-  - base_ref: release/v1.14
+  - base_ref: release/v1.15
     org: kubermatic
     path_alias: k8c.io/kubeone-stable
     repo: kubeone
