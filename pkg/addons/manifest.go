@@ -80,6 +80,23 @@ func (a *applier) getManifestsFromDirectory(st *state.State, fsys fs.FS, addonNa
 		}
 	}
 
+	var (
+		gatewayAPICRDs   sets.Set[string]
+		ciliumGatewayAPI = addonName == resources.AddonCNICilium && !disableTemplating && ciliumGatewayAPIEnabled(st.Cluster)
+	)
+
+	if ciliumGatewayAPI {
+		var err error
+
+		gatewayAPICRDs, err = installedGatewayAPICRDs(st)
+		if err != nil {
+			return nil, err
+		}
+
+		warnMissingGatewayAPICRDs(st.Logger, gatewayAPICRDs)
+		addonParams = a.withCreateGatewayClassParam(addonParams, gatewayAPICRDs)
+	}
+
 	manifests, err := a.loadAddonsManifests(fsys, addonName, addonParams, st.Logger, st.Verbose, st.Cluster, disableTemplating)
 	if err != nil {
 		return nil, err
@@ -134,7 +151,18 @@ func (a *applier) getManifestsFromDirectory(st *state.State, fsys fs.FS, addonNa
 		}
 	}
 
-	return ensureAddonsLabelsOnResources(manifests, addonName, disableTemplating)
+	objs, err := ensureAddonsLabelsOnResources(manifests, addonName, disableTemplating)
+	if err != nil {
+		return nil, err
+	}
+
+	if ciliumGatewayAPI {
+		if err = annotateCiliumForGatewayAPI(objs, gatewayAPICRDs); err != nil {
+			return nil, err
+		}
+	}
+
+	return objs, nil
 }
 
 // loadAddonsManifests loads all YAML files from a given directory and runs the templating logic

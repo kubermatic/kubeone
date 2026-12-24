@@ -1,6 +1,6 @@
 +++
 title = "v1beta2 API Reference"
-date = 2026-12-17T15:51:45+02:00
+date = 2026-12-24T12:29:15+00:00
 weight = 11
 +++
 ## v1beta2
@@ -273,7 +273,7 @@ CiliumSpec defines the Cilium CNI plugin
 | kubeProxyReplacement | KubeProxyReplacement defines weather cilium relies on underlying Kernel support to replace kube-proxy functionality by eBPF (strict), or disables a subset of those features so cilium does not bail out if the kernel support is missing (disabled). default is \"disabled\" | KubeProxyReplacementType | true |
 | enableHubble | EnableHubble to deploy Hubble relay and UI default value is false | bool | true |
 | enableL2Announcements | EnableL2Announcements enables the Layer 2 announcement feature for the Cilium CNI plugin. If not set, Cilium will use its default behavior. | bool | true |
-| enableGatewayAPI | EnableGatewayAPI enables the Gateway API feature for the Cilium CNI plugin. If not set, Cilium will use its default behavior. | bool | true |
+| enableGatewayAPI | EnableGatewayAPI enables the Gateway API feature for the Cilium CNI plugin. Requires kubeProxyReplacement and the Gateway API CRDs, which can be installed with the gateway-api-crds addon. If not set, Cilium will use its default behavior. | bool | true |
 | enableLocalRedirectPolicy | EnableLocalRedirectPolicy enables the Cilium Local Redirect Policy for node-local DNS cache. When enabled, a Cilium-compatible node-local-dns DaemonSet and a CiliumLocalRedirectPolicy resource are deployed instead of the standard node-local-dns addon. Requires kubeProxyReplacement to be enabled. Mutually exclusive with features.nodeLocalDNS.deploy. | bool | true |
 
 [Back to Group](#v1beta2)
