@@ -27,6 +27,7 @@ import (
 
 	"k8c.io/kubeone/pkg/clusterstatus/preflightstatus"
 	"k8c.io/kubeone/pkg/fail"
+	"k8c.io/kubeone/pkg/semverutil"
 	"k8c.io/kubeone/pkg/state"
 
 	corev1 "k8s.io/api/core/v1"
@@ -140,7 +141,7 @@ func verifyVersionSkew(s *state.State, nodes *corev1.NodeList, verbose bool) (bo
 
 	// This ensures all API server pods are running the same apiserver version
 	for _, p := range apiserverPods.Items {
-		ver, apiserverErr := parseContainerImageVersion(p.Spec.Containers[0])
+		ver, apiserverErr := semverutil.ParseContainerImageVersion(p.Spec.Containers[0].Image)
 		if apiserverErr != nil {
 			return false, fail.Runtime(apiserverErr, "parsing kube-apiserver container image")
 		}
@@ -186,15 +187,6 @@ func verifyVersionSkew(s *state.State, nodes *corev1.NodeList, verbose bool) (bo
 	}
 
 	return false, nil
-}
-
-func parseContainerImageVersion(container corev1.Container) (*semver.Version, error) {
-	ver := strings.Split(container.Image, ":")
-	if len(ver) != 2 {
-		return nil, fmt.Errorf("invalid container image format: %s", container.Image)
-	}
-
-	return semver.NewVersion(ver[1])
 }
 
 func checkVersionSkew(reqVer, currVer *semver.Version, diff uint64) error {

@@ -39,6 +39,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
+	"k8c.io/kubeone/pkg/semverutil"
 	"k8c.io/kubeone/test/testexec"
 	clusterv1alpha1 "k8c.io/machine-controller/sdk/apis/cluster/v1alpha1"
 
@@ -316,7 +317,7 @@ func verifyVersion(ctx context.Context, client ctrlruntimeclient.Client, namespa
 	}
 
 	for _, p := range apiserverPods.Items {
-		apiserverVer, err := parseContainerImageVersion(p.Spec.Containers[0].Image)
+		apiserverVer, err := semverutil.ParseContainerImageVersion(p.Spec.Containers[0].Image)
 		if err != nil {
 			return fmt.Errorf("unable to parse apiserver version: %w", err)
 		}
@@ -327,15 +328,6 @@ func verifyVersion(ctx context.Context, client ctrlruntimeclient.Client, namespa
 	}
 
 	return nil
-}
-
-func parseContainerImageVersion(image string) (*semver.Version, error) {
-	ver := strings.Split(image, ":")
-	if len(ver) != 2 {
-		return nil, fmt.Errorf("invalid container image format: %s", image)
-	}
-
-	return semver.NewVersion(ver[1])
 }
 
 type ProwJob struct {
