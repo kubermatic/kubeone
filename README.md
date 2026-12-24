@@ -38,7 +38,15 @@ export KUBECONFIG=local-kubeconfig
 kubectl get pod -A
 ```
 
-Check out, 
+To reset the local cluster, choose the command that matches how you created it.
+Resetting permanently deletes the cluster and its data. Add `--remove-binaries` to also remove Kubernetes binaries.
+
+```sh
+kubeone local reset
+kubeone local reset -m mycluster.yaml
+```
+
+Check out,
 [All-in-one Cluster][docs-kubeone-local].
 
 
