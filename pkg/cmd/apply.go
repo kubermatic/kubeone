@@ -411,7 +411,7 @@ func runApplyUpgradeIfNeeded(s *state.State, opts *applyOpts) error {
 	if upgradeNeeded || opts.ForceUpgrade {
 		// disable case, we do this as early as possible.
 		if s.ShouldDisableEncryption() {
-			tasksToRun = tasks.WithDisableEncryptionProviders(tasksToRun, s.LiveCluster.EncryptionConfiguration.Custom)
+			tasksToRun = tasks.WithDisableEncryptionProviders(tasksToRun, s.Cluster.ControlPlane.Hosts, s.LiveCluster.EncryptionConfiguration.Custom)
 		}
 
 		tasksToRun = tasks.WithUpgrade(tasksToRun, s.Cluster.Followers(), s.Cluster.StaticWorkers.Hosts)
@@ -433,7 +433,7 @@ func runApplyUpgradeIfNeeded(s *state.State, opts *applyOpts) error {
 
 			if !reflect.DeepEqual(config, s.LiveCluster.EncryptionConfiguration.Config) {
 				operations = append(operations, []string{"update Encryption Provider configuration", "restart KubeAPI"}...)
-				tasksToRun = tasks.WithCustomEncryptionConfigUpdated(tasksToRun)
+				tasksToRun = tasks.WithCustomEncryptionConfigUpdated(tasksToRun, s.Cluster.ControlPlane.Hosts)
 			}
 		}
 
@@ -550,7 +550,7 @@ func runApplyRotateKey(s *state.State, opts *applyOpts) error {
 
 	fmt.Println("The following actions will be taken: ")
 	fmt.Println("Run with --verbose flag for more information.")
-	tasksToRun := tasks.WithRotateKey(nil)
+	tasksToRun := tasks.WithRotateKey(nil, s.Cluster.ControlPlane.Hosts)
 
 	for _, op := range tasksToRun.Descriptions(s) {
 		fmt.Printf("\t~ %s\n", op)

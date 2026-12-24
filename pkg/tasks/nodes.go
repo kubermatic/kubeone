@@ -19,6 +19,7 @@ package tasks
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -53,19 +54,33 @@ func restartKubeAPIServer(s *state.State) error {
 	}, state.RunSequentially)
 }
 
-// forceRestartKubeAPIServer restarts kube-apiserver on all control plane nodes, one at a time, even if it's healthy.
-// Use it when kube-apiserver has to load a changed configuration file, restartKubeAPIServer doesn't restart a healthy
-// kube-apiserver.
-func forceRestartKubeAPIServer(s *state.State) error {
-	s.Logger.Infoln("Restarting API servers...")
+// generateForceRestartKubeAPIServerTasks returns one task per control plane node, that restarts kube-apiserver even if
+// it's healthy. Use it when kube-apiserver has to load a changed configuration file, restartKubeAPIServer doesn't restart
+// a healthy kube-apiserver.
+//
+// Tasks are retried independently, so a failure on one node doesn't restart kube-apiserver on the previous nodes again.
+func generateForceRestartKubeAPIServerTasks(controlPlane []kubeoneapi.HostConfig) []Task {
+	var restartTasks []Task
 
-	return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
-		if err := restartControlPlaneContainer(s, "kube-apiserver"); err != nil {
-			return err
-		}
+	for _, node := range controlPlane {
+		restartTasks = append(restartTasks, Task{
+			Fn: func(s *state.State) error {
+				return s.RunTaskOnNodes([]kubeoneapi.HostConfig{node}, forceRestartKubeAPIServerExecutor, state.RunSequentially, nil)
+			},
+			Description: fmt.Sprintf("restarting kube-apiserver on %s control plane", node.PrivateAddress),
+			Operation:   "restarting kube-apiserver",
+		})
+	}
 
-		return waitForAPIServerHealthy(s, node)
-	}, state.RunSequentially)
+	return restartTasks
+}
+
+func forceRestartKubeAPIServerExecutor(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
+	if err := restartControlPlaneContainer(s, "kube-apiserver"); err != nil {
+		return err
+	}
+
+	return waitForAPIServerHealthy(s, node)
 }
 
 // restartControlPlaneContainer restarts the control plane container on the node the runner is connected to.
