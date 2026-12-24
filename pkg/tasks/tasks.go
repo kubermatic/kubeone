@@ -575,7 +575,7 @@ func KubernetesConfigFiles() Tasks {
 	}
 }
 
-func WithDisableEncryptionProviders(t Tasks, customConfig bool) Tasks {
+func WithDisableEncryptionProviders(t Tasks, controlPlane []kubeoneapi.HostConfig, customConfig bool) Tasks {
 	t = WithHostnameOSAndProbes(t)
 	if customConfig {
 		return t.append(Tasks{
@@ -598,33 +598,32 @@ func WithDisableEncryptionProviders(t Tasks, customConfig bool) Tasks {
 		}...)
 	}
 
-	return t.append(Tasks{
-		{
-			Fn:          fetchEncryptionProvidersFile,
-			Operation:   "fetching EncryptionProviders config",
-			Description: "fetch current Encryption Providers configuration file ",
-		},
-		{
-			Fn:          uploadIdentityFirstEncryptionConfiguration,
-			Operation:   "uploading encryption providers configuration",
-			Description: "upload updated Encryption Providers configuration file",
-		},
-		{
-			Fn:          restartKubeAPIServer,
-			Operation:   "restarting kube-apiserver pods",
-			Description: "restart KubeAPI containers",
-		},
-		{
-			Fn:          rewriteClusterSecrets,
-			Operation:   "rewriting cluster secrets",
-			Description: "rewrite all cluster secrets",
-		},
-		{
-			Fn:          removeEncryptionProviderFile,
-			Operation:   "removing encryption providers configuration",
-			Description: "remove old Encryption Providers configuration file",
-		},
-	}...)
+	return t.
+		append(Tasks{
+			{
+				Fn:          fetchEncryptionProvidersFile,
+				Operation:   "fetching EncryptionProviders config",
+				Description: "fetch current Encryption Providers configuration file ",
+			},
+			{
+				Fn:          uploadIdentityFirstEncryptionConfiguration,
+				Operation:   "uploading encryption providers configuration",
+				Description: "upload updated Encryption Providers configuration file",
+			},
+		}...).
+		append(generateForceRestartKubeAPIServerTasks(controlPlane)...).
+		append(Tasks{
+			{
+				Fn:          rewriteClusterSecrets,
+				Operation:   "rewriting cluster secrets",
+				Description: "rewrite all cluster secrets",
+			},
+			{
+				Fn:          removeEncryptionProviderFile,
+				Operation:   "removing encryption providers configuration",
+				Description: "remove old Encryption Providers configuration file",
+			},
+		}...)
 }
 
 func WithRewriteSecrets(t Tasks) Tasks {
@@ -637,19 +636,16 @@ func WithRewriteSecrets(t Tasks) Tasks {
 	)
 }
 
-func WithCustomEncryptionConfigUpdated(t Tasks) Tasks {
-	return t.append(Tasks{
-		{
-			Fn:          restartKubeAPIServer,
-			Operation:   "restarting KubeAPI",
-			Description: "restart KubeAPI containers",
-		},
-		{
-			Fn:          rewriteClusterSecrets,
-			Operation:   "rewriting cluster secrets",
-			Description: "rewrite all cluster secrets",
-		},
-	}...)
+func WithCustomEncryptionConfigUpdated(t Tasks, controlPlane []kubeoneapi.HostConfig) Tasks {
+	return t.
+		append(generateForceRestartKubeAPIServerTasks(controlPlane)...).
+		append(Tasks{
+			{
+				Fn:          rewriteClusterSecrets,
+				Operation:   "rewriting cluster secrets",
+				Description: "rewrite all cluster secrets",
+			},
+		}...)
 }
 
 // WithAuthenticationConfigUpdated uploads the changed AuthenticationConfiguration to the control plane nodes.
@@ -661,7 +657,7 @@ func WithAuthenticationConfigUpdated(t Tasks) Tasks {
 	})
 }
 
-func WithRotateKey(t Tasks) Tasks {
+func WithRotateKey(t Tasks, controlPlane []kubeoneapi.HostConfig) Tasks {
 	return WithHostnameOSAndProbes(t).
 		append(Tasks{
 			{
@@ -672,13 +668,19 @@ func WithRotateKey(t Tasks) Tasks {
 			{
 				Fn:          uploadEncryptionConfigurationWithNewKey,
 				Operation:   "uploading encryption providers configuration",
-				Description: "upload updated Encryption Providers configuration file",
+				Description: "add new key to the Encryption Providers configuration file",
 			},
+		}...).
+		append(generateForceRestartKubeAPIServerTasks(controlPlane)...).
+		append(Tasks{
 			{
-				Fn:          restartKubeAPIServer,
-				Operation:   "restarting KubeAPI",
-				Description: "restart KubeAPI containers",
+				Fn:          uploadEncryptionConfigurationWithPromotedKey,
+				Operation:   "uploading encryption providers configuration",
+				Description: "use new key for encryption in the Encryption Providers configuration file",
 			},
+		}...).
+		append(generateForceRestartKubeAPIServerTasks(controlPlane)...).
+		append(Tasks{
 			{
 				Fn:          rewriteClusterSecrets,
 				Operation:   "rewriting cluster secrets",
@@ -689,12 +691,8 @@ func WithRotateKey(t Tasks) Tasks {
 				Operation:   "uploading encryption providers configuration",
 				Description: "upload updated Encryption Providers configuration file",
 			},
-			{
-				Fn:          restartKubeAPIServer,
-				Operation:   "restarting kube-apiserver pods",
-				Description: "restart KubeAPI containers",
-			},
-		}...)
+		}...).
+		append(generateForceRestartKubeAPIServerTasks(controlPlane)...)
 }
 
 func updateAllKubelets(s *state.State) error {

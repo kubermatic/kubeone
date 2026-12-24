@@ -1,0 +1,30 @@
+set -xeuo pipefail
+export "PATH=$PATH:/sbin:/usr/local/bin:/opt/bin"
+running_id() {
+	sudo crictl ps \
+		--label io.kubernetes.container.name=etcd \
+		--label io.kubernetes.pod.namespace=kube-system \
+		-q | head -n1
+}
+
+old=$(running_id)
+if [ -z "$old" ]; then
+	echo "etcd is not running" >&2
+	exit 1
+fi
+
+# Errors are ignored because the loop below checks that the container was really restarted.
+sudo crictl stop "$old" || true
+sudo crictl rm "$old" || true
+# let it restart
+sleep 30
+
+for i in $(seq 1 60); do
+	id=$(running_id || true)
+	if [ -n "$id" ] && [ "$id" != "$old" ]; then
+		exit 0
+	fi
+	sleep 3
+done
+echo "timed out waiting for etcd to restart" >&2
+exit 1

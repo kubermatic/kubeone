@@ -19,6 +19,7 @@ package tasks
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -41,30 +42,59 @@ import (
 func restartKubeAPIServer(s *state.State) error {
 	s.Logger.Infoln("Restarting unhealthy API servers if needed...")
 
-	return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
-		return restartKubeAPIServerOnOS(s, *node)
+	return s.RunTaskOnControlPlane(func(s *state.State, _ *kubeoneapi.HostConfig, _ executor.Interface) error {
+		cmd, err := scripts.RestartUnhealthyKubeAPIServer()
+		if err != nil {
+			return err
+		}
+
+		_, _, err = s.Runner.RunRaw(cmd)
+
+		return fail.SSH(err, "restarting unhealthy kube-apiserver")
 	}, state.RunSequentially)
 }
 
-func restartKubeAPIServerOnOS(s *state.State, node kubeoneapi.HostConfig) error {
-	return runOnOS(s, node.OperatingSystem, map[kubeoneapi.OperatingSystemName]runOnOSFn{
-		kubeoneapi.OperatingSystemNameCentOS:     restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameDebian:     restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameFlatcar:    restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameRHEL:       restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameRockyLinux: restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameUbuntu:     restartKubeAPIServerCrictl,
-	})
+// generateForceRestartKubeAPIServerTasks returns one task per control plane node, that restarts kube-apiserver even if
+// it's healthy. Use it when kube-apiserver has to load a changed configuration file, restartKubeAPIServer doesn't restart
+// a healthy kube-apiserver.
+//
+// Tasks are retried independently, so a failure on one node doesn't restart kube-apiserver on the previous nodes again.
+func generateForceRestartKubeAPIServerTasks(controlPlane []kubeoneapi.HostConfig) []Task {
+	var restartTasks []Task
+
+	for _, node := range controlPlane {
+		restartTasks = append(restartTasks, Task{
+			Fn: func(s *state.State) error {
+				return s.RunTaskOnNodes([]kubeoneapi.HostConfig{node}, forceRestartKubeAPIServerExecutor, state.RunSequentially, nil)
+			},
+			Description: fmt.Sprintf("restarting kube-apiserver on %s control plane", node.PrivateAddress),
+			Operation:   "restarting kube-apiserver",
+		})
+	}
+
+	return restartTasks
 }
 
-func restartKubeAPIServerCrictl(s *state.State) error {
-	cmd, err := scripts.RestartKubeAPIServerCrictl(false)
+func forceRestartKubeAPIServerExecutor(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
+	if err := restartControlPlaneContainer(s, "kube-apiserver"); err != nil {
+		return err
+	}
+
+	return waitForAPIServerHealthy(s, node)
+}
+
+// restartControlPlaneContainer restarts the control plane container on the node the runner is connected to.
+func restartControlPlaneContainer(s *state.State, name string) error {
+	s.Logger.Infof("Restarting %s...", name)
+
+	cmd, err := scripts.RestartControlPlaneContainer(name)
 	if err != nil {
 		return err
 	}
+
 	_, _, err = s.Runner.RunRaw(cmd)
 
-	return fail.SSH(err, "restarting kubeapi-server pod")
+	return fail.SSH(err, "restarting %s", name)
 }
 
 func cleanupKubernetesTmp(st *state.State) error {

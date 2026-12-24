@@ -261,15 +261,8 @@ func setControllerManagerSigningFiles(s *state.State, certFile, keyFile string) 
 // restartControlPlaneComponents restarts the static pods on the node and waits for etcd and kube-apiserver to become
 // healthy.
 func restartControlPlaneComponents(s *state.State, node *kubeoneapi.HostConfig, etcd bool) error {
-	restart := func(name string) error {
-		s.Logger.Infof("Restarting %s...", name)
-		_, _, err := s.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{"NAME": name})
-
-		return fail.SSH(err, "restarting %s", name)
-	}
-
 	if etcd {
-		if err := restart("etcd"); err != nil {
+		if err := restartControlPlaneContainer(s, "etcd"); err != nil {
 			return err
 		}
 		if err := waitForEtcdHealthy(s, node); err != nil {
@@ -277,7 +270,7 @@ func restartControlPlaneComponents(s *state.State, node *kubeoneapi.HostConfig, 
 		}
 	}
 
-	if err := restart("kube-apiserver"); err != nil {
+	if err := restartControlPlaneContainer(s, "kube-apiserver"); err != nil {
 		return err
 	}
 	if err := waitForAPIServerHealthy(s, node); err != nil {
@@ -285,7 +278,7 @@ func restartControlPlaneComponents(s *state.State, node *kubeoneapi.HostConfig, 
 	}
 
 	for _, name := range []string{"kube-controller-manager", "kube-scheduler"} {
-		if err := restart(name); err != nil {
+		if err := restartControlPlaneContainer(s, name); err != nil {
 			return err
 		}
 	}

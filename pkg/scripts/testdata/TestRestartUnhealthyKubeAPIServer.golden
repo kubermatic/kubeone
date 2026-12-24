@@ -1,0 +1,39 @@
+set -xeuo pipefail
+export "PATH=$PATH:/sbin:/usr/local/bin:/opt/bin"
+running_id() {
+	sudo crictl ps \
+		--label io.kubernetes.container.name=kube-apiserver \
+		--label io.kubernetes.pod.namespace=kube-system \
+		-q | head -n1
+}
+
+old=$(running_id)
+if [ -z "$old" ]; then
+	echo "kube-apiserver is not running" >&2
+	exit 1
+fi
+
+# crictl logs can fail if kubelet fails to set up symlink for the container logs. This usually happens on
+# subsequent script run, for example when upgrading the cluster.
+# This is a known issue and it's described here:
+# https://github.com/kubernetes/kubernetes/issues/52172
+sudo crictl logs "$old" > /tmp/kube-apiserver.log 2>&1 || true
+if ! sudo grep -q "etcdserver: no leader\|failed to open log file" /tmp/kube-apiserver.log; then
+	exit 0
+fi
+
+# Errors are ignored because the loop below checks that the container was really restarted.
+sudo crictl stop "$old" || true
+sudo crictl rm "$old" || true
+# let it restart
+sleep 30
+
+for i in $(seq 1 60); do
+	id=$(running_id || true)
+	if [ -n "$id" ] && [ "$id" != "$old" ]; then
+		exit 0
+	fi
+	sleep 3
+done
+echo "timed out waiting for kube-apiserver to restart" >&2
+exit 1

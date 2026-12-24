@@ -102,7 +102,22 @@ func uploadIdentityFirstEncryptionConfiguration(s *state.State) error {
 	return s.RunTaskOnControlPlane(pushEncryptionConfigurationOnNode, state.RunParallel)
 }
 
+// uploadEncryptionConfigurationWithNewKey adds a new key that is only used for decryption. All kube-apiservers have to
+// know the new key before any of them encrypts with it.
 func uploadEncryptionConfigurationWithNewKey(s *state.State) error {
+	return uploadUpdatedEncryptionConfiguration(s, encryptionproviders.UpdateEncryptionConfigWithNewKey)
+}
+
+// uploadEncryptionConfigurationWithPromotedKey makes the new key the one used for encryption.
+func uploadEncryptionConfigurationWithPromotedKey(s *state.State) error {
+	return uploadUpdatedEncryptionConfiguration(s, func(config *apiserverconfigv1.EncryptionConfiguration) error {
+		encryptionproviders.UpdateEncryptionConfigPromoteNewKey(config)
+
+		return nil
+	})
+}
+
+func uploadUpdatedEncryptionConfiguration(s *state.State, update func(*apiserverconfigv1.EncryptionConfiguration) error) error {
 	s.Logger.Infof("Uploading EncryptionProviders configuration file...")
 
 	if ec := s.LiveCluster.EncryptionConfiguration; ec == nil || ec.Config == nil {
@@ -112,18 +127,27 @@ func uploadEncryptionConfigurationWithNewKey(s *state.State) error {
 		}
 	}
 
-	if err := encryptionproviders.UpdateEncryptionConfigWithNewKey(s.LiveCluster.EncryptionConfiguration.Config); err != nil {
+	// The task is retried if the upload fails. Work on a copy, so that a retry doesn't update the configuration twice.
+	newConfig := s.LiveCluster.EncryptionConfiguration.Config.DeepCopy()
+
+	if err := update(newConfig); err != nil {
 		return err
 	}
 
-	config, err := templates.KubernetesToYAML([]runtime.Object{s.LiveCluster.EncryptionConfiguration.Config})
+	config, err := templates.KubernetesToYAML([]runtime.Object{newConfig})
 	if err != nil {
 		return err
 	}
 
 	s.Configuration.AddFile("cfg/encryption-providers.yaml", config)
 
-	return s.RunTaskOnControlPlane(pushEncryptionConfigurationOnNode, state.RunParallel)
+	if err := s.RunTaskOnControlPlane(pushEncryptionConfigurationOnNode, state.RunParallel); err != nil {
+		return err
+	}
+
+	s.LiveCluster.EncryptionConfiguration.Config = newConfig
+
+	return nil
 }
 
 func uploadEncryptionConfigurationWithoutOldKey(s *state.State) error {
