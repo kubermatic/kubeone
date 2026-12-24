@@ -35,7 +35,6 @@ import (
 	"k8c.io/kubeone/pkg/configupload"
 	"k8c.io/kubeone/pkg/executor"
 	"k8c.io/kubeone/pkg/fail"
-	"k8c.io/kubeone/pkg/runner"
 	"k8c.io/kubeone/pkg/scripts"
 	"k8c.io/kubeone/pkg/state"
 	"k8c.io/kubeone/pkg/templates/resources"
@@ -193,10 +192,12 @@ func RenewAll(st *state.State) error {
 
 		for _, pod := range pods {
 			logger.Infof("Restarting %s pod...", pod)
-			_, _, err := ctx.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{
-				"NAME": pod,
-			})
+			restartCmd, err := scripts.RestartControlPlaneContainer(pod)
 			if err != nil {
+				return err
+			}
+
+			if _, _, err = ctx.Runner.RunRaw(restartCmd); err != nil {
 				return fail.SSH(err, "restarting pod %q after renewing certificates", pod)
 			}
 		}

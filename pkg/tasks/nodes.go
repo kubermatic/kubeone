@@ -23,13 +23,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pkg/errors"
-
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 	"k8c.io/kubeone/pkg/certificate/cabundle"
 	"k8c.io/kubeone/pkg/executor"
 	"k8c.io/kubeone/pkg/fail"
-	"k8c.io/kubeone/pkg/runner"
 	"k8c.io/kubeone/pkg/scripts"
 	"k8c.io/kubeone/pkg/state"
 
@@ -44,8 +41,15 @@ import (
 func restartKubeAPIServer(s *state.State) error {
 	s.Logger.Infoln("Restarting unhealthy API servers if needed...")
 
-	return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
-		return restartKubeAPIServerOnOS(s, *node)
+	return s.RunTaskOnControlPlane(func(s *state.State, _ *kubeoneapi.HostConfig, _ executor.Interface) error {
+		cmd, err := scripts.RestartUnhealthyKubeAPIServer()
+		if err != nil {
+			return err
+		}
+
+		_, _, err = s.Runner.RunRaw(cmd)
+
+		return fail.SSH(err, "restarting unhealthy kube-apiserver")
 	}, state.RunSequentially)
 }
 
@@ -56,56 +60,26 @@ func forceRestartKubeAPIServer(s *state.State) error {
 	s.Logger.Infoln("Restarting API servers...")
 
 	return s.RunTaskOnControlPlane(func(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
-		oldID, _, err := s.Runner.RunRaw("sudo crictl ps --name=kube-apiserver --state=running -q | head -n1")
-		if err != nil {
-			return fail.SSH(err, "getting kube-apiserver container ID")
-		}
-
-		oldID = strings.TrimSpace(oldID)
-		if oldID == "" {
-			return fail.RuntimeError{
-				Op:  "getting kube-apiserver container ID",
-				Err: errors.New("container is not running"),
-			}
-		}
-
-		_, _, err = s.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{"NAME": "kube-apiserver"})
-		if err != nil {
-			return fail.SSH(err, "restarting kube-apiserver")
-		}
-
-		// The restart script doesn't fail if the container can't be stopped, and the old kube-apiserver is healthy too.
-		_, _, err = s.Runner.Run(waitForContainerRestartScript, runner.TemplateVariables{
-			"NAME": "kube-apiserver",
-			"OLD":  oldID,
-		})
-		if err != nil {
-			return fail.SSH(err, "waiting for kube-apiserver to restart")
+		if err := restartControlPlaneContainer(s, "kube-apiserver"); err != nil {
+			return err
 		}
 
 		return waitForAPIServerHealthy(s, node)
 	}, state.RunSequentially)
 }
 
-func restartKubeAPIServerOnOS(s *state.State, node kubeoneapi.HostConfig) error {
-	return runOnOS(s, node.OperatingSystem, map[kubeoneapi.OperatingSystemName]runOnOSFn{
-		kubeoneapi.OperatingSystemNameCentOS:     restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameDebian:     restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameFlatcar:    restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameRHEL:       restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameRockyLinux: restartKubeAPIServerCrictl,
-		kubeoneapi.OperatingSystemNameUbuntu:     restartKubeAPIServerCrictl,
-	})
-}
+// restartControlPlaneContainer restarts the control plane container on the node the runner is connected to.
+func restartControlPlaneContainer(s *state.State, name string) error {
+	s.Logger.Infof("Restarting %s...", name)
 
-func restartKubeAPIServerCrictl(s *state.State) error {
-	cmd, err := scripts.RestartKubeAPIServerCrictl()
+	cmd, err := scripts.RestartControlPlaneContainer(name)
 	if err != nil {
 		return err
 	}
+
 	_, _, err = s.Runner.RunRaw(cmd)
 
-	return fail.SSH(err, "restarting kubeapi-server pod")
+	return fail.SSH(err, "restarting %s", name)
 }
 
 func cleanupKubernetesTmp(st *state.State) error {

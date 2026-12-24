@@ -64,16 +64,16 @@ var kubeconfigFilesWithCA = []string{
 	kubeletConfPath,
 }
 
-var waitForContainerRestartScript = heredoc.Doc(`
+var waitForControllerManagerRestartScript = heredoc.Doc(`
 	old="{{ .OLD }}"
 	for i in $(seq 1 60); do
-		id=$(sudo crictl ps --name={{ .NAME }} --state=running -q | head -n1)
+		id=$(sudo crictl ps --name=kube-controller-manager --state=running -q | head -n1)
 		if [ -n "$id" ] && [ "$id" != "$old" ]; then
 			exit 0
 		fi
 		sleep 3
 	done
-	echo "timed out waiting for {{ .NAME }} to restart" >&2
+	echo "timed out waiting for kube-controller-manager to restart" >&2
 	exit 1
 `)
 
@@ -253,10 +253,7 @@ func setControllerManagerSigningFiles(s *state.State, certFile, keyFile string) 
 		return fail.SSH(err, "replacing %s", kubeControllerManagerManifest)
 	}
 
-	_, _, err = s.Runner.Run(waitForContainerRestartScript, runner.TemplateVariables{
-		"NAME": "kube-controller-manager",
-		"OLD":  strings.TrimSpace(oldID),
-	})
+	_, _, err = s.Runner.Run(waitForControllerManagerRestartScript, runner.TemplateVariables{"OLD": strings.TrimSpace(oldID)})
 
 	return fail.SSH(err, "waiting for kube-controller-manager to restart")
 }
@@ -264,15 +261,8 @@ func setControllerManagerSigningFiles(s *state.State, certFile, keyFile string) 
 // restartControlPlaneComponents restarts the static pods on the node and waits for etcd and kube-apiserver to become
 // healthy.
 func restartControlPlaneComponents(s *state.State, node *kubeoneapi.HostConfig, etcd bool) error {
-	restart := func(name string) error {
-		s.Logger.Infof("Restarting %s...", name)
-		_, _, err := s.Runner.Run(scripts.RestartPodCrictlTemplate, runner.TemplateVariables{"NAME": name})
-
-		return fail.SSH(err, "restarting %s", name)
-	}
-
 	if etcd {
-		if err := restart("etcd"); err != nil {
+		if err := restartControlPlaneContainer(s, "etcd"); err != nil {
 			return err
 		}
 		if err := waitForEtcdHealthy(s, node); err != nil {
@@ -280,7 +270,7 @@ func restartControlPlaneComponents(s *state.State, node *kubeoneapi.HostConfig, 
 		}
 	}
 
-	if err := restart("kube-apiserver"); err != nil {
+	if err := restartControlPlaneContainer(s, "kube-apiserver"); err != nil {
 		return err
 	}
 	if err := waitForAPIServerHealthy(s, node); err != nil {
@@ -288,7 +278,7 @@ func restartControlPlaneComponents(s *state.State, node *kubeoneapi.HostConfig, 
 	}
 
 	for _, name := range []string{"kube-controller-manager", "kube-scheduler"} {
-		if err := restart(name); err != nil {
+		if err := restartControlPlaneContainer(s, name); err != nil {
 			return err
 		}
 	}
