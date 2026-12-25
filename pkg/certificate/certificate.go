@@ -17,6 +17,7 @@ limitations under the License.
 package certificate
 
 import (
+	"cmp"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/rsa"
@@ -24,6 +25,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"slices"
 	"strings"
@@ -39,6 +41,8 @@ import (
 	"k8c.io/kubeone/pkg/state"
 	"k8c.io/kubeone/pkg/templates/resources"
 
+	certificatesv1 "k8s.io/api/certificates/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
 	certutil "k8s.io/client-go/util/cert"
 	"k8s.io/client-go/util/keyutil"
 )
@@ -204,4 +208,192 @@ func RenewAll(st *state.State) error {
 
 		return nil
 	}, state.RunParallel)
+}
+
+var allowedUsages = []certificatesv1.KeyUsage{
+	certificatesv1.UsageDigitalSignature,
+	certificatesv1.UsageKeyEncipherment,
+	certificatesv1.UsageServerAuth,
+}
+
+// requiredUsages doesn't include "key encipherment", since kubelet requests it only for RSA keys.
+var requiredUsages = []certificatesv1.KeyUsage{
+	certificatesv1.UsageDigitalSignature,
+	certificatesv1.UsageServerAuth,
+}
+
+const (
+	nodeUserPrefix     = "system:node:"
+	groupNodes         = "system:nodes"
+	groupAuthenticated = "system:authenticated"
+)
+
+func NodeUsername(nodeName string) string {
+	return nodeUserPrefix + nodeName
+}
+
+// ValidateCSR checks that the CSR satisfies the requirements of the kubernetes.io/kubelet-serving signer, that it was
+// requested by the given node, and that the requested DNS names and IP addresses belong to that node. Names and addresses
+// that are not known to KubeOne, but can be legitimate because the CCM assigned them, are returned for the caller to log.
+func ValidateCSR(
+	spec certificatesv1.CertificateSigningRequestSpec,
+	node *kubeoneapi.HostConfig,
+	cluster *kubeoneapi.KubeOneCluster,
+) ([]string, error) {
+	if !sets.NewString(spec.Groups...).HasAll(groupNodes, groupAuthenticated) {
+		return nil, fail.Runtime(errors.New("CSR groups is expected to be an authenticated node"), "")
+	}
+
+	for _, usage := range spec.Usages {
+		if !slices.Contains(allowedUsages, usage) {
+			return nil, fail.Runtime(errors.New("CSR usages is invalid"), "")
+		}
+	}
+
+	for _, usage := range requiredUsages {
+		if !slices.Contains(spec.Usages, usage) {
+			return nil, fail.Runtime(errors.Errorf("CSR is missing required usage %q", usage), "")
+		}
+	}
+
+	csrBlock, rest := pem.Decode(spec.Request)
+	if csrBlock == nil {
+		return nil, fail.Runtime(errors.New("no certificate request found for the given CSR"), "")
+	}
+
+	if csrBlock.Type != certutil.CertificateRequestBlockType {
+		return nil, fail.Runtime(errors.Errorf("unexpected PEM block type %q, expected %q", csrBlock.Type, certutil.CertificateRequestBlockType), "")
+	}
+
+	if len(rest) != 0 {
+		return nil, fail.Runtime(errors.New("found more than one PEM encoded block in the result"), "")
+	}
+
+	certReq, err := x509.ParseCertificateRequest(csrBlock.Bytes)
+	if err != nil {
+		return nil, fail.Runtime(err, "parsing kubelet %q CSR", spec.Username)
+	}
+
+	if err := certReq.CheckSignature(); err != nil {
+		return nil, fail.Runtime(err, "checking signature of kubelet %q CSR", spec.Username)
+	}
+
+	if node.Hostname == "" {
+		return nil, fail.RuntimeError{
+			Op:  "checking CSR username",
+			Err: errors.New("node hostname is unknown"),
+		}
+	}
+
+	if expected := NodeUsername(node.Hostname); spec.Username != expected {
+		return nil, fail.RuntimeError{
+			Op:  "checking CSR username",
+			Err: errors.Errorf("username %q doesn't match the expected node user %q", spec.Username, expected),
+		}
+	}
+
+	if certReq.Subject.CommonName != spec.Username {
+		return nil, fail.RuntimeError{
+			Op:  "checking match between CSR subject CN and CSR username",
+			Err: errors.Errorf("commonName %q is different then CSR username %q", certReq.Subject.CommonName, spec.Username),
+		}
+	}
+
+	if len(certReq.Subject.Organization) != 1 {
+		return nil, fail.RuntimeError{
+			Op:  "checking match between CSR subject CN and CSR username",
+			Err: errors.Errorf("expected only one organization but got %d instead", len(certReq.Subject.Organization)),
+		}
+	}
+
+	if certReq.Subject.Organization[0] != groupNodes {
+		return nil, fail.RuntimeError{
+			Op:  "checking match between CSR subject CN and CSR username",
+			Err: errors.Errorf("organization %q doesn't match node group %q", certReq.Subject.Organization[0], groupNodes),
+		}
+	}
+
+	if len(certReq.DNSNames) == 0 && len(certReq.IPAddresses) == 0 {
+		return nil, fail.RuntimeError{
+			Op:  "checking CSR subject alternative names",
+			Err: errors.New("at least one DNS name or IP address is required"),
+		}
+	}
+
+	return validateNodeSANs(certReq, node, cluster)
+}
+
+// validateNodeSANs checks the requested DNS names and IP addresses against the hosts in the cluster config. SANs that are
+// not known, but can be legitimate because the CCM assigns node addresses, are returned.
+func validateNodeSANs(
+	certReq *x509.CertificateRequest,
+	node *kubeoneapi.HostConfig,
+	cluster *kubeoneapi.KubeOneCluster,
+) ([]string, error) {
+	const op = "checking CSR subject alternative names"
+
+	requested := sets.New[string]()
+	for _, name := range certReq.DNSNames {
+		requested.Insert(normalizeSAN(name))
+	}
+	for _, ip := range certReq.IPAddresses {
+		requested.Insert(ip.String())
+	}
+
+	external := cluster.IsExternal(*node)
+	nodeAddress := cmp.Or(node.PrivateAddress, node.PublicAddress)
+	nodeIPKnown := net.ParseIP(nodeAddress) != nil
+	// KubeOne doesn't set kubelet --node-ip on dualstack clusters with the CCM, see the kubeadm templates.
+	nodeIPConfigured := !external || !cluster.ClusterNetwork.IPFamily.IsDualstack()
+
+	if nodeIPKnown && nodeIPConfigured && !requested.Has(normalizeSAN(nodeAddress)) {
+		return nil, fail.RuntimeError{
+			Op:  op,
+			Err: errors.Errorf("address %q of the node %q is not requested", nodeAddress, node.Hostname),
+		}
+	}
+
+	// SANs of the node itself are removed first, because hosts can share an address, e.g. publicAddress behind a NAT.
+	unknown := requested.Difference(hostSANs(*node))
+
+	for _, host := range slices.Concat(cluster.ControlPlane.Hosts, cluster.StaticWorkers.Hosts) {
+		if foreign := unknown.Intersection(hostSANs(host)); foreign.Len() > 0 {
+			return nil, fail.RuntimeError{
+				Op:  op,
+				Err: errors.Errorf("%q requested by the node %q belong to another host", sets.List(foreign), node.Hostname),
+			}
+		}
+	}
+
+	// Without the CCM all node addresses come from the HostConfig. If the node address is a DNS name, its IP is not known,
+	// so unknown SANs can't be rejected.
+	if unknown.Len() > 0 && nodeIPKnown && !external {
+		return nil, fail.RuntimeError{
+			Op:  op,
+			Err: errors.Errorf("%q requested by the node %q are not known", sets.List(unknown), node.Hostname),
+		}
+	}
+
+	return sets.List(unknown), nil
+}
+
+// hostSANs returns all names and addresses that the HostConfig assigns to the host.
+func hostSANs(host kubeoneapi.HostConfig) sets.Set[string] {
+	sans := sets.New[string]()
+	for _, san := range slices.Concat([]string{host.Hostname, host.PublicAddress, host.PrivateAddress}, host.IPv6Addresses) {
+		if san != "" {
+			sans.Insert(normalizeSAN(san))
+		}
+	}
+
+	return sans
+}
+
+// normalizeSAN makes different spellings of the same IP address or DNS name comparable.
+func normalizeSAN(san string) string {
+	if ip := net.ParseIP(san); ip != nil {
+		return ip.String()
+	}
+
+	return strings.ToLower(san)
 }

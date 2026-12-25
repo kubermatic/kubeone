@@ -18,15 +18,11 @@ package tasks
 
 import (
 	"crypto/x509"
-	"encoding/pem"
-	"fmt"
 	"io/fs"
-	"slices"
 	"time"
 
-	"github.com/pkg/errors"
-
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
+	"k8c.io/kubeone/pkg/certificate"
 	"k8c.io/kubeone/pkg/certificate/cabundle"
 	"k8c.io/kubeone/pkg/clientutil"
 	"k8c.io/kubeone/pkg/executor"
@@ -40,23 +36,8 @@ import (
 	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/sets"
-	certificatesv1client "k8s.io/client-go/kubernetes/typed/certificates/v1"
 	certutil "k8s.io/client-go/util/cert"
 )
-
-const (
-	nodeUser = "system:node"
-
-	groupNodes         = "system:nodes"
-	groupAuthenticated = "system:authenticated"
-)
-
-var allowedUsages = []certificatesv1.KeyUsage{
-	certificatesv1.UsageDigitalSignature,
-	certificatesv1.UsageKeyEncipherment,
-	certificatesv1.UsageServerAuth,
-}
 
 func renewControlPlaneCerts(s *state.State) error {
 	if s.LiveCluster.PKIRotationInProgress {
@@ -240,18 +221,12 @@ func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.I
 		return fail.KubeClient(err, "getting %T", csrList)
 	}
 
-	certv1Client, err := certificatesv1client.NewForConfig(s.RESTConfig)
-	if err != nil {
-		return fail.KubeClient(err, "creating certificates v1client")
-	}
-	certClient := certv1Client.CertificateSigningRequests()
-
 	for _, csr := range csrList.Items {
 		if csr.Spec.SignerName != certificatesv1.KubeletServingSignerName {
 			continue
 		}
 
-		if fmt.Sprintf("%s:%s", nodeUser, node.Hostname) != csr.Spec.Username {
+		if certificate.NodeUsername(node.Hostname) != csr.Spec.Username {
 			// that's not the CSR we are looking for
 			continue
 		}
@@ -269,8 +244,12 @@ func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.I
 			continue
 		}
 
-		if err := validateCSR(csr.Spec); err != nil {
+		unknownSANs, err := certificate.ValidateCSR(csr.Spec, node, s.Cluster)
+		if err != nil {
 			return err
+		}
+		if len(unknownSANs) > 0 {
+			s.Logger.Warnf("CSR %q of node %q requests names or addresses not known to KubeOne: %q", csr.Name, node.Hostname, unknownSANs)
 		}
 		csrFound = true
 
@@ -282,8 +261,7 @@ func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.I
 		})
 
 		s.Logger.Infof("Approve pending CSR %q for username %q", csr.Name, csr.Spec.Username)
-		_, err := certClient.UpdateApproval(s.Context, csr.Name, csr, metav1.UpdateOptions{})
-		if err != nil {
+		if err := s.DynamicClient.SubResource("approval").Update(s.Context, csr); err != nil {
 			return fail.KubeClient(err, "approving CSR %q", csr.Name)
 		}
 	}
@@ -293,57 +271,4 @@ func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.I
 	}
 
 	return nil
-}
-
-func validateCSR(spec certificatesv1.CertificateSigningRequestSpec) error {
-	if !sets.NewString(spec.Groups...).HasAll(groupNodes, groupAuthenticated) {
-		return fail.Runtime(errors.New("CSR groups is expecter to be an authenticated node"), "")
-	}
-
-	for _, usage := range spec.Usages {
-		if !isUsageInUsageList(usage, allowedUsages) {
-			return fail.Runtime(errors.New("CSR usages is invalid"), "")
-		}
-	}
-
-	csrBlock, rest := pem.Decode(spec.Request)
-	if csrBlock == nil {
-		return fail.Runtime(errors.New("no certificate request found for the given CSR"), "")
-	}
-
-	if len(rest) != 0 {
-		return fail.Runtime(errors.New("found more than one PEM encoded block in the result"), "")
-	}
-
-	certReq, err := x509.ParseCertificateRequest(csrBlock.Bytes)
-	if err != nil {
-		return fail.Runtime(err, "parsing kubelet %q CSR", spec.Username)
-	}
-
-	if certReq.Subject.CommonName != spec.Username {
-		return fail.RuntimeError{
-			Op:  "checking match between CSR subject CN and CSR username",
-			Err: errors.Errorf("commonName %q is different then CSR username %q", certReq.Subject.CommonName, spec.Username),
-		}
-	}
-
-	if len(certReq.Subject.Organization) != 1 {
-		return fail.RuntimeError{
-			Op:  "checking match between CSR subject CN and CSR username",
-			Err: errors.Errorf("expected only one organization but got %d instead", len(certReq.Subject.Organization)),
-		}
-	}
-
-	if certReq.Subject.Organization[0] != groupNodes {
-		return fail.RuntimeError{
-			Op:  "checking match between CSR subject CN and CSR username",
-			Err: errors.Errorf("organization %q doesn't match node group %q", certReq.Subject.Organization[0], groupNodes),
-		}
-	}
-
-	return nil
-}
-
-func isUsageInUsageList(usage certificatesv1.KeyUsage, usageList []certificatesv1.KeyUsage) bool {
-	return slices.Contains(usageList, usage)
 }
