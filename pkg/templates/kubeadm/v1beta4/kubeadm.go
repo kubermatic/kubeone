@@ -47,6 +47,7 @@ import (
 
 const (
 	bootstrapTokenTTL = 60 * time.Minute
+	kubeletFlagNodeIP = "node-ip"
 )
 
 // preV137Constraint matches Kubernetes versions whose default etcd (3.6 and older) still accepts
@@ -579,13 +580,13 @@ func newNodeRegistration(s *state.State, host kubeoneapi.HostConfig) kubeadmv1be
 		if !s.Cluster.IsExternal(host) {
 			switch s.Cluster.ClusterNetwork.IPFamily { //nolint:exhaustive
 			case kubeoneapi.IPFamilyIPv4IPv6:
-				kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", newNodeIP(host)+","+host.IPv6Addresses[0])
+				kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, kubeletFlagNodeIP, newNodeIP(host)+","+host.IPv6Addresses[0])
 			case kubeoneapi.IPFamilyIPv6IPv4:
-				kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", host.IPv6Addresses[0]+","+newNodeIP(host))
+				kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, kubeletFlagNodeIP, host.IPv6Addresses[0]+","+newNodeIP(host))
 			}
 		}
 	} else {
-		kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, "node-ip", newNodeIP(host))
+		kubeletCLIFlags = setAllArgsValue(kubeletCLIFlags, kubeletFlagNodeIP, newNodeIP(host))
 	}
 
 	if m := host.Kubelet.SystemReserved; m != nil {
