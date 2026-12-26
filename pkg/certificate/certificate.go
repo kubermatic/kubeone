@@ -373,6 +373,17 @@ func validateNodeSANs(
 		}
 	}
 
+	apiServer, err := apiServerSANs(unknown, node, cluster)
+	if err != nil {
+		return nil, err
+	}
+	if len(apiServer) > 0 {
+		return nil, fail.RuntimeError{
+			Op:  op,
+			Err: errors.Errorf("%q requested by the node %q belong to the Kubernetes API server or services", apiServer, node.Hostname),
+		}
+	}
+
 	// Without the CCM all node addresses come from the HostConfig. If the node address is a DNS name, its IP is not known,
 	// so unknown SANs can't be rejected.
 	if unknown.Len() > 0 && nodeIPKnown && !external {
@@ -383,6 +394,51 @@ func validateNodeSANs(
 	}
 
 	return sets.List(unknown), nil
+}
+
+// apiServerSANs returns the given normalized SANs that identify the Kubernetes API server or an address of a service. They
+// are signed by the same CA as the API server certificate, so clients would trust the node as the API server.
+func apiServerSANs(sans sets.Set[string], node *kubeoneapi.HostConfig, cluster *kubeoneapi.KubeOneCluster) ([]string, error) {
+	endpoint := sets.New[string]()
+
+	// The CCM can assign the API endpoint, e.g. a virtual IP, to control plane nodes. They run the API server and have its
+	// certificate anyway.
+	isControlPlane := slices.ContainsFunc(cluster.ControlPlane.Hosts, func(host kubeoneapi.HostConfig) bool {
+		return host.Hostname == node.Hostname
+	})
+	if !isControlPlane {
+		for _, san := range append([]string{cluster.APIEndpoint.Host}, cluster.APIEndpoint.AlternativeNames...) {
+			endpoint.Insert(normalizeSAN(san))
+		}
+	}
+
+	var serviceSubnets []*net.IPNet
+	for _, cidr := range []string{cluster.ClusterNetwork.ServiceSubnet, cluster.ClusterNetwork.ServiceSubnetIPv6} {
+		if cidr == "" {
+			continue
+		}
+
+		_, subnet, err := net.ParseCIDR(cidr)
+		if err != nil {
+			return nil, fail.Runtime(err, "parsing service subnet %q", cidr)
+		}
+		serviceSubnets = append(serviceSubnets, subnet)
+	}
+
+	var found []string
+	for _, san := range sets.List(sans) {
+		ip := net.ParseIP(san)
+		isServiceIP := ip != nil && slices.ContainsFunc(serviceSubnets, func(subnet *net.IPNet) bool {
+			return subnet.Contains(ip)
+		})
+
+		if endpoint.Has(san) || isServiceIP ||
+			san == "kubernetes" || san == "kubernetes.default" || strings.HasPrefix(san, "kubernetes.default.") {
+			found = append(found, san)
+		}
+	}
+
+	return found, nil
 }
 
 // hostSANs returns all names and addresses that the HostConfig assigns to the host.
@@ -403,5 +459,5 @@ func normalizeSAN(san string) string {
 		return ip.String()
 	}
 
-	return strings.ToLower(san)
+	return strings.ToLower(strings.TrimSuffix(san, "."))
 }

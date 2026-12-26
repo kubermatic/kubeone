@@ -43,12 +43,18 @@ func TestValidateCSR(t *testing.T) {
 	}
 	noExternalNode := defaultNode
 	noExternalNode.NoExternal = true
+	worker := kubeoneapi.HostConfig{
+		Hostname:       "worker-1",
+		PrivateAddress: "10.0.0.3",
+		IPv6Addresses:  []string{"2001:db8::3"},
+	}
 
 	const (
 		errNotRequested = "is not requested"
 		errForeign      = "belong to another host"
 		errUnknown      = "are not known"
 		errWildcard     = "is not allowed"
+		errAPIServer    = "belong to the Kubernetes API server or services"
 	)
 
 	tests := []struct {
@@ -175,6 +181,94 @@ func TestValidateCSR(t *testing.T) {
 			expectedErr: errWildcard,
 		},
 		{
+			name:        "API endpoint requested by a worker",
+			external:    true,
+			node:        &worker,
+			username:    "system:node:worker-1",
+			dnsNames:    []string{"API.example.com"},
+			ips:         []string{"10.0.0.3"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "API endpoint with a trailing dot requested by a worker",
+			external:    true,
+			node:        &worker,
+			username:    "system:node:worker-1",
+			dnsNames:    []string{"api.example.com."},
+			ips:         []string{"10.0.0.3"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "API alternative name requested by a worker",
+			external:    true,
+			node:        &worker,
+			username:    "system:node:worker-1",
+			dnsNames:    []string{"api-alt.example.com"},
+			ips:         []string{"10.0.0.3"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "API alternative address requested by a worker",
+			external:    true,
+			node:        &worker,
+			username:    "system:node:worker-1",
+			ips:         []string{"10.0.0.3", "203.0.113.10"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:            "API endpoint assigned to a control plane node by the CCM",
+			external:        true,
+			dnsNames:        []string{"api.example.com"},
+			ips:             []string{"10.0.0.1", "203.0.113.10"},
+			expectedUnknown: []string{"203.0.113.10", "api.example.com"},
+		},
+		{
+			name:        "kubernetes requested by a control plane node",
+			external:    true,
+			dnsNames:    []string{"kubernetes"},
+			ips:         []string{"10.0.0.1"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "kubernetes.default requested by a control plane node",
+			external:    true,
+			dnsNames:    []string{"kubernetes.default"},
+			ips:         []string{"10.0.0.1"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "kubernetes.default.svc.cluster.local requested by a control plane node",
+			external:    true,
+			dnsNames:    []string{"kubernetes.default.svc.cluster.local"},
+			ips:         []string{"10.0.0.1"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "IPv4 service address",
+			external:    true,
+			node:        &worker,
+			username:    "system:node:worker-1",
+			ips:         []string{"10.0.0.3", "10.96.0.1"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:        "IPv6 service address",
+			external:    true,
+			node:        &worker,
+			username:    "system:node:worker-1",
+			ips:         []string{"10.0.0.3", "fd02::1"},
+			expectedErr: errAPIServer,
+		},
+		{
+			name:            "name similar to the API service",
+			external:        true,
+			node:            &worker,
+			username:        "system:node:worker-1",
+			dnsNames:        []string{"kubernetes.example.com"},
+			ips:             []string{"10.0.0.3"},
+			expectedUnknown: []string{"kubernetes.example.com"},
+		},
+		{
 			name:            "node address is a DNS name",
 			node:            &kubeoneapi.HostConfig{Hostname: "node-1", PrivateAddress: "node-1.example.com"},
 			dnsNames:        []string{"node-1"},
@@ -213,15 +307,28 @@ func TestValidateCSR(t *testing.T) {
 				node = &defaultNode
 			}
 
+			controlPlaneNode := *node
+			if node == &worker {
+				controlPlaneNode = defaultNode
+			}
+
 			cluster := &kubeoneapi.KubeOneCluster{
-				CloudProvider:  kubeoneapi.CloudProviderSpec{External: tt.external},
-				ClusterNetwork: kubeoneapi.ClusterNetworkConfig{IPFamily: tt.ipFamily},
+				APIEndpoint: kubeoneapi.APIEndpoint{
+					Host:             "api.example.com",
+					AlternativeNames: []string{"api-alt.example.com", "203.0.113.10"},
+				},
+				CloudProvider: kubeoneapi.CloudProviderSpec{External: tt.external},
+				ClusterNetwork: kubeoneapi.ClusterNetworkConfig{
+					IPFamily:          tt.ipFamily,
+					ServiceSubnet:     "10.96.0.0/12",
+					ServiceSubnetIPv6: "fd02::/120",
+				},
 				ControlPlane: kubeoneapi.ControlPlaneConfig{Hosts: []kubeoneapi.HostConfig{
-					*node,
+					controlPlaneNode,
 					{Hostname: "node-2", PublicAddress: "192.0.2.2", PrivateAddress: "10.0.0.2"},
 				}},
 				StaticWorkers: kubeoneapi.StaticWorkersConfig{Hosts: []kubeoneapi.HostConfig{
-					{Hostname: "worker-1", PrivateAddress: "10.0.0.3", IPv6Addresses: []string{"2001:db8::3"}},
+					worker,
 				}},
 			}
 
