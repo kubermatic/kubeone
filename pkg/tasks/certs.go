@@ -18,6 +18,7 @@ package tasks
 
 import (
 	"crypto/x509"
+	"errors"
 	"io/fs"
 	"time"
 
@@ -211,10 +212,20 @@ func restartKubeletOnControlPlane(s *state.State) error {
 }
 
 func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.Interface) error {
-	var csrFound bool
 	sleepTime := 20 * time.Second
 	s.Logger.Infof("Waiting %s for CSRs to approve...", sleepTime)
 	time.Sleep(sleepTime)
+
+	return approveNodeCSRs(s, node)
+}
+
+// approveNodeCSRs approves all valid kubelet serving CSRs of the node. Invalid CSRs are skipped, because they can be
+// leftovers from before a configuration change. It's an error only if the node has no valid or already approved CSR.
+func approveNodeCSRs(s *state.State, node *kubeoneapi.HostConfig) error {
+	var (
+		csrFound bool
+		rejected []error
+	)
 
 	csrList := certificatesv1.CertificateSigningRequestList{}
 	if err := s.DynamicClient.List(s.Context, &csrList); err != nil {
@@ -246,7 +257,10 @@ func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.I
 
 		unknownSANs, err := certificate.ValidateCSR(csr.Spec, node, s.Cluster)
 		if err != nil {
-			return err
+			s.Logger.Warnf("Not approving CSR %q of node %q: %v", csr.Name, node.Hostname, err)
+			rejected = append(rejected, fail.Runtime(err, "validating CSR %q", csr.Name))
+
+			continue
 		}
 		if len(unknownSANs) > 0 {
 			s.Logger.Warnf("CSR %q of node %q requests names or addresses not known to KubeOne: %q", csr.Name, node.Hostname, unknownSANs)
@@ -267,6 +281,10 @@ func ApprovePendingCSR(s *state.State, node *kubeoneapi.HostConfig, _ executor.I
 	}
 
 	if !csrFound {
+		if len(rejected) > 0 {
+			return errors.Join(rejected...)
+		}
+
 		s.Logger.Infof("No CSR found for node %q, assuming it was garbage-collected", node.Hostname)
 	}
 
