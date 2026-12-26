@@ -384,12 +384,17 @@ func validateNodeSANs(
 		}
 	}
 
-	// Without the CCM all node addresses come from the HostConfig. If the node address is a DNS name, its IP is not known,
-	// so unknown SANs can't be rejected.
-	if unknown.Len() > 0 && nodeIPKnown && !external {
-		return nil, fail.RuntimeError{
-			Op:  op,
-			Err: errors.Errorf("%q requested by the node %q are not known", sets.List(unknown), node.Hostname),
+	// Without the CCM all node names and addresses come from the HostConfig. If the node address is a DNS name, its IP is
+	// not known, so unknown IP addresses can't be rejected.
+	if !external {
+		rejected := slices.DeleteFunc(sets.List(unknown), func(san string) bool {
+			return !nodeIPKnown && net.ParseIP(san) != nil
+		})
+		if len(rejected) > 0 {
+			return nil, fail.RuntimeError{
+				Op:  op,
+				Err: errors.Errorf("%q requested by the node %q are not known", rejected, node.Hostname),
+			}
 		}
 	}
 

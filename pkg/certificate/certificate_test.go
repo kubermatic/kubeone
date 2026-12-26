@@ -276,6 +276,26 @@ func TestValidateCSR(t *testing.T) {
 			expectedUnknown: []string{"10.0.0.1"},
 		},
 		{
+			name:     "node address is a DNS name and is requested",
+			node:     &kubeoneapi.HostConfig{Hostname: "node-1", PrivateAddress: "node-1.example.com"},
+			dnsNames: []string{"node-1", "node-1.example.com"},
+		},
+		{
+			name:        "node address is a DNS name, unknown DNS name without CCM",
+			node:        &kubeoneapi.HostConfig{Hostname: "node-1", PrivateAddress: "node-1.example.com"},
+			dnsNames:    []string{"node-1", "registry.example.com"},
+			ips:         []string{"10.0.0.1"},
+			expectedErr: `["registry.example.com"] requested by the node "node-1" are not known`,
+		},
+		{
+			name:            "node address is a DNS name, unknown DNS name with CCM",
+			node:            &kubeoneapi.HostConfig{Hostname: "node-1", PrivateAddress: "node-1.example.com"},
+			external:        true,
+			dnsNames:        []string{"node-1", "ec2.example.com"},
+			ips:             []string{"10.0.0.1"},
+			expectedUnknown: []string{"10.0.0.1", "ec2.example.com"},
+		},
+		{
 			name:        "no SANs",
 			expectedErr: "at least one DNS name or IP address is required",
 		},
