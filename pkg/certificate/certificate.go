@@ -334,6 +334,14 @@ func validateNodeSANs(
 
 	requested := sets.New[string]()
 	for _, name := range certReq.DNSNames {
+		// Kubelet never requests wildcards, and they would also match names of other hosts.
+		if strings.Contains(name, "*") {
+			return nil, fail.RuntimeError{
+				Op:  op,
+				Err: errors.Errorf("wildcard DNS name %q requested by the node %q is not allowed", name, node.Hostname),
+			}
+		}
+
 		requested.Insert(normalizeSAN(name))
 	}
 	for _, ip := range certReq.IPAddresses {

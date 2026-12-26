@@ -48,6 +48,7 @@ func TestValidateCSR(t *testing.T) {
 		errNotRequested = "is not requested"
 		errForeign      = "belong to another host"
 		errUnknown      = "are not known"
+		errWildcard     = "is not allowed"
 	)
 
 	tests := []struct {
@@ -159,6 +160,19 @@ func TestValidateCSR(t *testing.T) {
 			dnsNames:        []string{"node-1", "ec2.example.com"},
 			ips:             []string{"10.0.0.1", "198.51.100.7"},
 			expectedUnknown: []string{"198.51.100.7", "ec2.example.com"},
+		},
+		{
+			name:        "wildcard DNS name with CCM",
+			external:    true,
+			dnsNames:    []string{"node-1", "*.ec2.internal"},
+			ips:         []string{"10.0.0.1"},
+			expectedErr: errWildcard,
+		},
+		{
+			name:        "wildcard DNS name without CCM",
+			dnsNames:    []string{"node-1", "*.example.com"},
+			ips:         []string{"10.0.0.1"},
+			expectedErr: errWildcard,
 		},
 		{
 			name:            "node address is a DNS name",
