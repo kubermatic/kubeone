@@ -19,7 +19,9 @@ package archive
 import (
 	"archive/tar"
 	"compress/gzip"
+	"io"
 	"os"
+	"path"
 
 	"github.com/pkg/errors"
 
@@ -88,5 +90,50 @@ func (tgz *tarGzip) Close() {
 	if tgz.file != nil {
 		tgz.file.Close()
 		tgz.file = nil
+	}
+}
+
+// maxReadFileSize limits the size of a single file read from an archive.
+const maxReadFileSize = 16 << 20
+
+// ReadTarGzip reads all regular files of a tar.gz archive written by NewTarGzip, keyed by their name in the archive.
+func ReadTarGzip(filename string) (map[string][]byte, error) {
+	f, err := os.Open(filename)
+	if err != nil {
+		return nil, fail.Runtime(err, "opening archive %s", filename)
+	}
+	defer f.Close()
+
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, fail.Runtime(err, "reading gzip header of %s", filename)
+	}
+	defer gz.Close()
+
+	files := map[string][]byte{}
+	arch := tar.NewReader(gz)
+
+	for {
+		hdr, err := arch.Next()
+		if errors.Is(err, io.EOF) {
+			return files, nil
+		}
+		if err != nil {
+			return nil, fail.Runtime(err, "reading %s", filename)
+		}
+
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		if hdr.Size > maxReadFileSize {
+			return nil, fail.RuntimeError{Op: "reading " + filename, Err: errors.Errorf("%s is too large (%d bytes)", hdr.Name, hdr.Size)}
+		}
+
+		buf, err := io.ReadAll(io.LimitReader(arch, maxReadFileSize))
+		if err != nil {
+			return nil, fail.Runtime(err, "reading %s from %s", hdr.Name, filename)
+		}
+
+		files[path.Clean(hdr.Name)] = buf
 	}
 }

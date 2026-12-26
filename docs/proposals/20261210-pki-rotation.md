@@ -2,7 +2,7 @@
 
 **Status:** **Draft**
 **Created:** 2026-12-10
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-16
 **Author:** Artiom Diomin ([@kron4eg](https://github.com/kron4eg))
 
 ## Abstract
@@ -80,6 +80,7 @@ Secret-based tokens are never refreshed, so they have to be regenerated explicit
 
 ```
 kubeone certificates rotate-ca --backup <file> [--tracks=ca,front-proxy-ca,etcd-ca,sa-key]
+                               [--encryption-algorithm=ECDSA-P384]
                                [--abort] [--min-token-age=1h] [--regenerate-legacy-tokens]
                                [--restart-workloads] [--force] [--auto-approve]
 ```
@@ -129,8 +130,9 @@ directly. `switch-signers` and abort point them back at `ca.{crt,key}`.
 
 #### 1. `prepare`
 
-- Generate the new CAs and the new SA key pair. Each new key uses the same algorithm and size as the current one,
-  and each new CA copies the subject of the old one. CA validity comes from
+- Generate the new CAs and the new SA key pair. By default each new key uses the same algorithm and size as the
+  current one. `--encryption-algorithm` picks another one instead (see
+  [Key algorithm migration](#key-algorithm-migration)). Each new CA copies the subject of the old one. CA validity comes from
   `CertificateAuthority.CACertificateValidityPeriod` (default 10 years).
 - Store the old and new material on every control plane node and in the backup.
 - No component changes.
@@ -176,7 +178,11 @@ the new CA.
 Preflight checks:
 
 - All nodes are Ready.
-- Every Machine was created after `trust-both` completed, so the MachineDeployments finished rolling.
+- Every Machine belongs to the rollout that `trust-both` started, so the MachineDeployments finished rolling.
+  machine-controller copies the MachineSet template annotations to its Machines, so a Machine of the new revision
+  carries the same `kubeone.k8c.io/pki-rotation` value as its MachineDeployment template. The check compares these
+  values and does not use timestamps. machine-controller creates the new Machines right after the patch, before
+  `trust-both` is recorded as completed, and `creationTimestamp` has only one-second resolution.
 - Every running pod started after the bundle was published (mirror pods excluded).
 
 `--force` skips the last two checks.
@@ -232,11 +238,81 @@ Steps:
      - Re-issue the kubelet client and serving certificates with the old CA.
      - Roll the MachineDeployments. Dynamic workers rolled in `trust-both` hold certificates signed by the new CA,
        which stop working once the new CA is no longer trusted.
-  2. `abort-finish`: once every Machine was created after the abort started:
+  2. `abort-finish`: once every Machine belongs to the `abort-revert-signer` rollout (same annotation check):
      - Write the old material on all nodes and restore `cluster-info`, `kube-root-ca.crt` and the webhook addons.
      - Remove the stored material and the status.
 
      Dynamic workers keep trusting the CA bundle until they are replaced; the new CA key is deleted from the nodes.
+
+#### Restore from backup
+
+`kubeone certificates restore-ca --from-backup <file> --backup <file>` restores the original PKI from any backup
+written by `rotate-ca`. That is the material from before the rotation: the `rotation/old` copy of each rotated track,
+and the live files for tracks the backup did not rotate. A backup written by `kubeone apply` works too. Before it
+changes anything, the command checks the backup:
+
+- Each original CA must be a single certificate that matches its key, and `sa.pub` must match `sa.key`.
+- The live `ca.crt` on the leader must contain either the original CA or the backup's new CA, so a backup of another
+  cluster is refused. `--force` skips this check.
+- The current PKI and rotation material are written to `--backup` first.
+
+There are two modes:
+
+- **Abort**: the API is reachable, a rotation is in progress, and `--abort` would be allowed (switch-signers has not
+  started). The command runs the abort phases with the material from the backup (`PKIRotationOptions.Material`).
+  `syncMaterial` then rewrites `/etc/kubernetes/pki/rotation` on all control plane nodes, so a missing or damaged
+  directory is repaired. As with `--abort`, this takes two invocations once trust-both was started.
+- **Emergency restore**: every other case. That is switch-signers or later, after finalize, with the status lost, or
+  with the API down. The restore runs the rotation backwards, with the original material as "old" and the material in
+  use as "new". The material in use is the leader's `rotation/new` copy while it belongs to the backup, and the live
+  entry that matches the live key otherwise. The restore goes through the same bundles as a rotation; restoring one
+  node straight to the original material would cut its etcd off from the peers that still use the new etcd CA.
+  1. If some control plane node doesn't trust the original material yet (after finalize), every node first trusts
+     both and keeps signing with the current material (`RotationStageSwitched`).
+  2. The nodes sign with the original material while still trusting both, and run `kubeadm certs renew all`
+     (`RotationStageTrustBoth`). Static workers get the bundle.
+  3. Once the control plane is back, the API is used again:
+     - re-issue the kubelet certificates with the original CA
+     - keep only the original material (`RotationStageReverted`)
+     - publish the CA and re-apply the webhook addons
+     - restart workloads in kube-system, or all namespaces with `--restart-workloads`
+     - check legacy tokens, regenerating them with `--regenerate-legacy-tokens`
+     - roll the MachineDeployments, then clean up
+
+  Steps 1 and 2 only need SSH, so the restore works with the API down. kubeadm falls back to its default
+  configuration when it can't read `kubeadm-config`. The restore runs in one invocation and is idempotent; if it
+  fails, run it again. While it runs, the status ConfigMap records `inProgress: restore-ca` whenever the API is
+  reachable. What breaks until it finishes:
+  - dynamic workers are NotReady until their MachineDeployment replaced them
+  - pods outside kube-system keep ServiceAccount tokens signed by the current key until they restart
+
+### Key algorithm migration
+
+New clusters use ECDSA P-384 keys: KubeOne sets the kubeadm `ClusterConfiguration.encryptionAlgorithm` to
+`ECDSA-P384`. Clusters created by older releases use RSA-2048, the kubeadm default. They keep that algorithm until the
+operator migrates them with this command.
+
+- `kubeone apply` probes the algorithm of the active cluster CA, which is the first certificate in
+  `/etc/kubernetes/pki/ca.crt`, on the leader (`LiveCluster.EncryptionAlgorithm()`) and renders it into the kubeadm
+  configuration. A cluster without an initialized control plane node gets `ECDSA-P384`. If the CA key type is one
+  kubeadm can't generate, the field is left unset and KubeOne logs a warning. The value ends up in the `kubeadm-config`
+  ConfigMap. `kubeadm certs renew`, `kubeadm upgrade` and control plane joins read it from there and create new keys
+  for leaf certificates and kubeconfigs with that algorithm. Without the probe, the first `apply` on an RSA cluster
+  would silently re-key its leaf certificates to ECDSA under the RSA CA.
+- `--encryption-algorithm` (`RSA-2048`, `RSA-3072`, `RSA-4096`, `ECDSA-P256` or `ECDSA-P384`) is used by `prepare`
+  only and recorded in the status ConfigMap. All selected tracks get new keys of that algorithm, including `sa-key`.
+  The API server accepts RSA and ECDSA public keys side by side in `sa.pub`.
+- In `switch-signers`, before the first `kubeadm certs renew all`, KubeOne sets `encryptionAlgorithm` in the
+  `kubeadm-config` ConfigMap to the algorithm of the new cluster CA. The renewal then re-keys all leaf certificates and
+  kubeconfigs. The kubelet client certificates that KubeOne issues use the algorithm of the signing CA. Abort is only
+  possible before `switch-signers`, so the ConfigMap never has to be reverted.
+- From `switch-signers` on, the new CA is the first certificate in `ca.crt`, so later `kubeone apply` runs detect the
+  new algorithm and keep it.
+- The kubeadm algorithm follows the `ca` track. If `--encryption-algorithm` is set without the `ca` track, the other
+  tracks change algorithm but kubeadm keeps issuing leaf keys of the cluster CA's algorithm. KubeOne warns about this.
+- The serving certificates KubeOne issues for webhooks and the client certificates from `kubeone kubeconfig generate`
+  always use ECDSA P-384, whatever the CA algorithm is. A certificate signed by a CA with another key type is valid
+  X.509.
 
 ### Interaction with other commands
 
@@ -245,6 +321,8 @@ Steps:
     the static pod manifests, which would drop the kube-controller-manager signer override and the bundles in the
     kubeconfigs.
   - `kubeone certificates renew`.
+- While `restore-ca` runs, the status records `inProgress: restore-ca`. The guards above apply, and `rotate-ca` (also
+  with `--abort`) refuses until `restore-ca` was run again to completion.
 - The automatic renewal in `kubeone apply` (`renewControlPlaneCerts`) is skipped with a warning.
 - `kubeone apply` without an upgrade keeps working. Adding a control plane node copies the bundled files, as it copies
   the CA files today.

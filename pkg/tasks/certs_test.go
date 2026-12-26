@@ -72,7 +72,7 @@ func Test_timeBefore(t *testing.T) {
 func TestFetchCerts(t *testing.T) {
 	old := testOldCAMaterial(t)
 
-	current, err := certificate.GenerateRotationMaterial(old, []certificate.RotationTrack{certificate.RotationTrackCA}, 24*time.Hour)
+	current, err := certificate.GenerateRotationMaterial(old, []certificate.RotationTrack{certificate.RotationTrackCA}, 24*time.Hour, "")
 	if err != nil {
 		t.Fatal(err)
 	}

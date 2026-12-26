@@ -19,6 +19,9 @@ package state
 import (
 	"testing"
 	"time"
+
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
+	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
 )
 
 func TestCluster_CertsToExpireInLessThen90Days(t *testing.T) {
@@ -96,6 +99,70 @@ func TestAuthenticationConfigOutdated(t *testing.T) {
 			c := &Cluster{ControlPlane: tt.controlPlane}
 			if got := c.AuthenticationConfigOutdated("abc"); got != tt.want {
 				t.Errorf("AuthenticationConfigOutdated() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestClusterEncryptionAlgorithm(t *testing.T) {
+	host := func(initialized, leader bool, alg kubeadmv1beta4.EncryptionAlgorithmType) Host {
+		h := Host{
+			Config:                     &kubeoneapi.HostConfig{IsLeader: leader},
+			ContainerRuntimeContainerd: ComponentStatus{Status: ComponentInstalled},
+			Kubelet:                    ComponentStatus{Status: ComponentInstalled},
+			CAEncryptionAlgorithm:      alg,
+		}
+		if initialized {
+			h.Kubelet.Status |= KubeletInitialized
+		}
+
+		return h
+	}
+
+	tests := []struct {
+		name         string
+		controlPlane []Host
+		want         kubeadmv1beta4.EncryptionAlgorithmType
+	}{
+		{
+			name: "new cluster",
+			want: DefaultEncryptionAlgorithm,
+		},
+		{
+			name:         "no initialized control plane node",
+			controlPlane: []Host{host(false, true, ""), host(false, false, "")},
+			want:         DefaultEncryptionAlgorithm,
+		},
+		{
+			name:         "existing RSA cluster",
+			controlPlane: []Host{host(true, true, kubeadmv1beta4.EncryptionAlgorithmRSA2048), host(false, false, "")},
+			want:         kubeadmv1beta4.EncryptionAlgorithmRSA2048,
+		},
+		{
+			name: "leader wins over first initialized node",
+			controlPlane: []Host{
+				host(true, false, kubeadmv1beta4.EncryptionAlgorithmRSA2048),
+				host(true, true, kubeadmv1beta4.EncryptionAlgorithmECDSAP384),
+			},
+			want: kubeadmv1beta4.EncryptionAlgorithmECDSAP384,
+		},
+		{
+			name:         "first initialized node without a leader",
+			controlPlane: []Host{host(false, false, ""), host(true, false, kubeadmv1beta4.EncryptionAlgorithmRSA4096)},
+			want:         kubeadmv1beta4.EncryptionAlgorithmRSA4096,
+		},
+		{
+			name:         "unknown CA key type",
+			controlPlane: []Host{host(true, true, "")},
+			want:         "",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &Cluster{ControlPlane: tc.controlPlane}
+			if got := c.EncryptionAlgorithm(); got != tc.want {
+				t.Errorf("EncryptionAlgorithm() = %q, want %q", got, tc.want)
 			}
 		})
 	}
