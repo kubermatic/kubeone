@@ -20,6 +20,7 @@ import (
 	"fmt"
 
 	"github.com/Masterminds/semver/v3"
+	"github.com/distribution/reference"
 )
 
 func MustParseConstraint(constraint string) *semver.Constraints {
@@ -134,4 +135,19 @@ func IncrementPatch(version *semver.Version) (*semver.Version, error) {
 	}
 
 	return newVersion, nil
+}
+
+// ParseContainerImageVersion returns the version from the tag of the given container image reference.
+func ParseContainerImageVersion(image string) (*semver.Version, error) {
+	named, err := reference.ParseNormalizedNamed(image)
+	if err != nil {
+		return nil, fmt.Errorf("invalid container image format: %s: %w", image, err)
+	}
+
+	tagged, ok := named.(reference.Tagged)
+	if !ok {
+		return nil, fmt.Errorf("invalid container image format: %s", image)
+	}
+
+	return semver.NewVersion(tagged.Tag())
 }
