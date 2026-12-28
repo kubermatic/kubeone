@@ -297,6 +297,25 @@ func TestDigitalOceanManagedControlPlaneIsSupported(t *testing.T) {
 	}
 }
 
+func TestVsphereManagedControlPlaneIsSupported(t *testing.T) {
+	cluster := &kubeoneapi.KubeOneCluster{
+		Name: "demo",
+		CloudProvider: kubeoneapi.CloudProviderSpec{
+			Vsphere: &kubeoneapi.VsphereSpec{},
+		},
+		APIEndpoint: kubeoneapi.APIEndpoint{Host: "api.example.com"},
+		ControlPlane: kubeoneapi.ControlPlaneConfig{
+			NodeSets: []kubeoneapi.NodeSet{
+				{Name: "cp", Replicas: 3, CloudProviderSpec: []byte(`{"templateVMName":"t","datacenter":"dc1","datastore":"ds1"}`)},
+			},
+		},
+	}
+
+	if err := SetKubeOneClusterDynamicDefaults(cluster, "", ""); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestGCEControlPlaneDefaults(t *testing.T) {
 	nodeSets := []kubeoneapi.NodeSet{
 		{Name: "cp", Replicas: 3, CloudProviderSpec: []byte(`{"zone":"europe-west3-a","machineType":"e2-standard-2"}`)},

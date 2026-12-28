@@ -35,10 +35,16 @@ import (
 	clusterv1alpha1 "k8c.io/machine-controller/sdk/apis/cluster/v1alpha1"
 	"k8c.io/machine-controller/sdk/providerconfig"
 	"k8c.io/machine-controller/sdk/providerconfig/configvar"
+
+	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
 	maxRetrieForMachines = 5
+	// vSphere reports guest IPs through VMware Tools, which only happens after
+	// the template has been cloned, booted and got a DHCP lease.
+	maxRetrieForVsphereMachines = 60
+	machineRetryInterval        = 5 * time.Second
 
 	userDataTemplate = `#cloud-config
 ssh_pwauth: false
@@ -80,13 +86,27 @@ func getUserData(pconfig *providerconfig.Config) (string, error) {
 	return cleanupTemplateOutput(buf.String())
 }
 
+// emptyClient is a controller-runtime client that lists nothing. KubeOne
+// talks to the cloud provider before any cluster exists, but some
+// machine-controller providers (e.g. vSphere Cleanup, which lists
+// PersistentVolumes to detach their disks) unconditionally call data.Client.
+// Only List is implemented, other methods panic like a nil client would.
+type emptyClient struct {
+	ctrlruntimeclient.Client
+}
+
+func (emptyClient) List(context.Context, ctrlruntimeclient.ObjectList, ...ctrlruntimeclient.ListOption) error {
+	return nil
+}
+
 // newProviderData returns ProviderData with an in-memory machine updater.
 // KubeOne doesn't persist Machine objects, but some machine-controller
 // providers (e.g. Azure) unconditionally call data.Update to manage
 // finalizers, which panics if Update is nil.
 func newProviderData(ctx context.Context) *cloudprovidertypes.ProviderData {
 	return &cloudprovidertypes.ProviderData{
-		Ctx: ctx,
+		Ctx:    ctx,
+		Client: emptyClient{},
 		Update: func(machine *clusterv1alpha1.Machine, modifiers ...cloudprovidertypes.MachineModifier) error {
 			for _, modify := range modifiers {
 				modify(machine)
@@ -169,14 +189,16 @@ func FindOrCreateMachines(ctx context.Context, machines []clusterv1alpha1.Machin
 			return nil, err
 		}
 
-		// Some providers (e.g. KubeVirt) only ever assign a single in-cluster
-		// (internal) IP to the instance, so we can't wait for both a public and
-		// a private IP to be present before considering the instance ready.
+		// Some providers (e.g. KubeVirt, vSphere) often only assign a single
+		// in-cluster or LAN (internal) IP to the instance, so we can't wait for
+		// both a public and a private IP to be present before considering the
+		// instance ready.
 		pconfig, err := providerconfig.GetConfig(machine.Spec.ProviderSpec)
 		if err != nil {
 			return nil, fail.MachineController(err, "reading provider config")
 		}
-		privateIPOnly := pconfig.CloudProvider == providerconfig.CloudProviderKubeVirt
+		privateIPOnly := pconfig.CloudProvider == providerconfig.CloudProviderKubeVirt ||
+			pconfig.CloudProvider == providerconfig.CloudProviderVsphere
 
 		machineCreated := false
 		providerInstance, err := prov.Get(ctx, log, &machine, providerData)
@@ -184,11 +206,6 @@ func FindOrCreateMachines(ctx context.Context, machines []clusterv1alpha1.Machin
 			// case 1: instance was not found and we are going to create one
 			if errors.Is(err, cloudprovidererrors.ErrInstanceNotFound) {
 				// Get userdata (needed to inject SSH keys to instances)
-				pconfig, cfgErr := providerconfig.GetConfig(machine.Spec.ProviderSpec)
-				if cfgErr != nil {
-					return nil, fail.MachineController(cfgErr, "reading provider config")
-				}
-
 				userdata, userdataErr := getUserData(pconfig)
 				if userdataErr != nil {
 					return nil, userdataErr
@@ -211,7 +228,7 @@ func FindOrCreateMachines(ctx context.Context, machines []clusterv1alpha1.Machin
 		}
 
 		if machineCreated {
-			for range maxRetrieForMachines {
+			for range addressRetries(pconfig.CloudProvider) {
 				providerInstance, err = prov.Get(ctx, log, &machine, providerData)
 				if err != nil {
 					return nil, fail.MachineController(err, "getting instance from provider")
@@ -226,7 +243,11 @@ func FindOrCreateMachines(ctx context.Context, machines []clusterv1alpha1.Machin
 					break
 				}
 
-				time.Sleep(5 * time.Second)
+				select {
+				case <-ctx.Done():
+					return nil, fail.MachineController(ctx.Err(), "waiting for instance addresses")
+				case <-time.After(machineRetryInterval):
+				}
 			}
 		} else {
 			logger.Debugf("control-plane %q VM already exists with id: %s", machine.Name, providerInstance.ID())
@@ -242,6 +263,16 @@ func FindOrCreateMachines(ctx context.Context, machines []clusterv1alpha1.Machin
 	}
 
 	return getMachineProvisionerOutput(instances), nil
+}
+
+// addressRetries returns how many times to poll a freshly created instance
+// for its addresses.
+func addressRetries(provider providerconfig.CloudProvider) int {
+	if provider == providerconfig.CloudProviderVsphere {
+		return maxRetrieForVsphereMachines
+	}
+
+	return maxRetrieForMachines
 }
 
 func getProvider(ctx context.Context, machine clusterv1alpha1.Machine) (cloudprovidertypes.Provider, error) {

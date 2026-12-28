@@ -3705,6 +3705,100 @@ func TestValidateDigitalOceanSpec(t *testing.T) {
 	}
 }
 
+func TestValidateVsphereControlPlane(t *testing.T) {
+	const validSpec = `{"templateVMName":"ubuntu-template","datacenter":"dc1","datastore":"ds1","cpus":2,"memoryMB":4096}`
+
+	nodeSet := func(osName kubeoneapi.OperatingSystemName, spec string) kubeoneapi.NodeSet {
+		return kubeoneapi.NodeSet{
+			Name:              "cp",
+			Replicas:          3,
+			OperatingSystem:   osName,
+			CloudProviderSpec: []byte(spec),
+		}
+	}
+
+	tests := []struct {
+		name          string
+		apiHost       string
+		nodeSets      []kubeoneapi.NodeSet
+		expectedError bool
+	}{
+		{
+			name:     "valid",
+			apiHost:  "api.example.com",
+			nodeSets: []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, validSpec)},
+		},
+		{
+			name:     "valid with datastoreCluster",
+			apiHost:  "api.example.com",
+			nodeSets: []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameRockyLinux, `{"templateVMName":"t","datacenter":"dc1","datastoreCluster":"dsc1"}`)},
+		},
+		{
+			name: "no nodeSets and no apiEndpoint",
+		},
+		{
+			name:          "missing apiEndpoint",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, validSpec)},
+			expectedError: true,
+		},
+		{
+			name:          "flatcar",
+			apiHost:       "api.example.com",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameFlatcar, validSpec)},
+			expectedError: true,
+		},
+		{
+			name:          "unknown field",
+			apiHost:       "api.example.com",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, `{"templateVMName":"t","datacenter":"dc1","datastore":"ds1","image":"x"}`)},
+			expectedError: true,
+		},
+		{
+			name:          "password in spec",
+			apiHost:       "api.example.com",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, `{"templateVMName":"t","datacenter":"dc1","datastore":"ds1","password":"secret"}`)},
+			expectedError: true,
+		},
+		{
+			name:          "missing templateVMName",
+			apiHost:       "api.example.com",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, `{"datacenter":"dc1","datastore":"ds1"}`)},
+			expectedError: true,
+		},
+		{
+			name:          "missing datacenter",
+			apiHost:       "api.example.com",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, `{"templateVMName":"t","datastore":"ds1"}`)},
+			expectedError: true,
+		},
+		{
+			name:          "missing datastore",
+			apiHost:       "api.example.com",
+			nodeSets:      []kubeoneapi.NodeSet{nodeSet(kubeoneapi.OperatingSystemNameUbuntu, `{"templateVMName":"t","datacenter":"dc1"}`)},
+			expectedError: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cluster := kubeoneapi.KubeOneCluster{
+				Name: "demo",
+				CloudProvider: kubeoneapi.CloudProviderSpec{
+					Vsphere:     &kubeoneapi.VsphereSpec{},
+					CloudConfig: "cloud-config",
+				},
+				APIEndpoint:  kubeoneapi.APIEndpoint{Host: tc.apiHost},
+				ControlPlane: kubeoneapi.ControlPlaneConfig{NodeSets: tc.nodeSets},
+			}
+
+			errs := ValidateCloudProviderSpec(cluster, field.NewPath("cloudProvider"))
+			if (len(errs) != 0) != tc.expectedError {
+				t.Errorf("expected error %v, got %v", tc.expectedError, errs)
+			}
+		})
+	}
+}
+
 func TestValidateAuthenticationConfigurationFlags(t *testing.T) {
 	enabled := kubeoneapi.Features{
 		AuthenticationConfiguration: &kubeoneapi.AuthenticationConfiguration{Enable: true, ConfigFilePath: "auth.yaml"},
