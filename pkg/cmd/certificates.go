@@ -37,6 +37,7 @@ func certificatesCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 	}
 	cmd.AddCommand(certificatesRenewCmd(rootFlags))
 	cmd.AddCommand(certificatesRotateCACmd(rootFlags))
+	cmd.AddCommand(certificatesRestoreCACmd(rootFlags))
 
 	return cmd
 }

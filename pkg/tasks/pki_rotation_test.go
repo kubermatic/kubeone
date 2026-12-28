@@ -70,7 +70,7 @@ func testOldCAMaterial(t *testing.T) map[string][]byte {
 func TestControllerManagerSigningFilesHoldSingleCertificate(t *testing.T) {
 	old := testOldCAMaterial(t)
 
-	current, err := certificate.GenerateRotationMaterial(old, certificate.AllRotationTracks(), 24*time.Hour)
+	current, err := certificate.GenerateRotationMaterial(old, certificate.AllRotationTracks(), 24*time.Hour, "")
 	if err != nil {
 		t.Fatal(err)
 	}

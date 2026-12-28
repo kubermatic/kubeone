@@ -19,7 +19,7 @@ package kubeconfig
 import (
 	"bytes"
 	"context"
-	"crypto/rsa"
+	"crypto"
 	"crypto/x509"
 	"fmt"
 	"io/fs"
@@ -82,9 +82,9 @@ func Generate(st *state.State, cn string, on []string, ttl time.Duration) ([]byt
 		return nil, fail.Runtime(err, "parsing private key %s PEM", pkiCAkey)
 	}
 
-	caRSAKey, ok := possibleCAKey.(*rsa.PrivateKey)
+	caKey, ok := possibleCAKey.(crypto.Signer)
 	if !ok {
-		return nil, fail.NewRuntimeError("type asserting rsa.PrivateKey type", "private key is not a RSA private key")
+		return nil, fail.NewRuntimeError("type asserting crypto.Signer type", "private key %s is not a signer", pkiCAkey)
 	}
 
 	superAdminUserKey, err := certificate.NewPrivateKey()
@@ -98,7 +98,7 @@ func Generate(st *state.State, cn string, on []string, ttl time.Duration) ([]byt
 		Usages:       []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	}
 
-	superAdminUserCert, err := certificate.NewSignedCert(&certCfg, superAdminUserKey, caCerts[0], caRSAKey, time.Now().Add(ttl))
+	superAdminUserCert, err := certificate.NewSignedCert(&certCfg, superAdminUserKey, caCerts[0], caKey, time.Now().Add(ttl))
 	if err != nil {
 		return nil, err
 	}

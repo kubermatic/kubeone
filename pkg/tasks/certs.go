@@ -26,7 +26,9 @@ import (
 
 	"github.com/pkg/errors"
 
+	kubeadmv1beta4 "k8c.io/kubeone/pkg/apis/kubeadm/v1beta4"
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
+	"k8c.io/kubeone/pkg/certificate"
 	"k8c.io/kubeone/pkg/certificate/cabundle"
 	"k8c.io/kubeone/pkg/clientutil"
 	"k8c.io/kubeone/pkg/executor"
@@ -109,6 +111,24 @@ func fetchCerts(virtfs fs.FS, filename string) ([]*x509.Certificate, error) {
 	}
 
 	return certs, nil
+}
+
+// caEncryptionAlgorithm returns the key algorithm of the active cluster CA on the node. It returns an empty algorithm,
+// and logs a warning, when the CA can't be read or uses a key type kubeadm can't generate; kubeadm then falls back to
+// its default, as it did before KubeOne set the algorithm.
+func caEncryptionAlgorithm(s *state.State, node *kubeoneapi.HostConfig, conn executor.Interface) kubeadmv1beta4.EncryptionAlgorithmType {
+	buf, err := fs.ReadFile(executorfs.New(conn), certificate.KubernetesCACertPath)
+	if err == nil {
+		var alg kubeadmv1beta4.EncryptionAlgorithmType
+		if alg, err = certificate.EncryptionAlgorithmFromCertPEM(buf); err == nil {
+			return alg
+		}
+	}
+
+	s.Logger.Warnf("Unable to detect the key algorithm of %s on %q, leaving kubeadm encryptionAlgorithm unset: %v",
+		certificate.KubernetesCACertPath, node.PublicAddress, err)
+
+	return ""
 }
 
 func timeBefore(t1, t2 time.Time) bool {

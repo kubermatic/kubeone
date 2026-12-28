@@ -120,7 +120,7 @@ func TestGenerateRotationMaterial(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			old := oldPKI(t, tc.newKey)
 
-			generated, err := GenerateRotationMaterial(old, AllRotationTracks(), 48*time.Hour)
+			generated, err := GenerateRotationMaterial(old, AllRotationTracks(), 48*time.Hour, "")
 			if err != nil {
 				t.Fatalf("GenerateRotationMaterial() error = %v", err)
 			}
@@ -191,14 +191,14 @@ func TestGenerateRotationMaterialMissingKey(t *testing.T) {
 	old := oldPKI(t, mustECKey)
 	delete(old, RotationTrackCA.SigningFile())
 
-	if _, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0); err == nil {
+	if _, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0, ""); err == nil {
 		t.Fatal("expected an error for a missing CA key")
 	}
 }
 
 func TestDesiredRotationFiles(t *testing.T) {
 	old := oldPKI(t, mustECKey)
-	current, err := GenerateRotationMaterial(old, AllRotationTracks(), 0)
+	current, err := GenerateRotationMaterial(old, AllRotationTracks(), 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestDesiredRotationFiles(t *testing.T) {
 
 func TestDesiredRotationFilesSigningCertComesFirst(t *testing.T) {
 	old := oldPKI(t, mustRSAKey)
-	current, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0)
+	current, err := GenerateRotationMaterial(old, []RotationTrack{RotationTrackCA}, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
