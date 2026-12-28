@@ -56,6 +56,7 @@ const (
 	AddonCSIOpenStackCinder     = "csi-openstack-cinder"
 	AddonCSIVMwareCloudDirector = "csi-vmware-cloud-director"
 	AddonCSIVsphere             = "csi-vsphere"
+	AddonGatewayAPICRDs         = "gateway-api-crds"
 	AddonMachineController      = "machinecontroller"
 	AddonMetricsServer          = "metrics-server"
 	AddonNodeLocalDNS           = "nodelocaldns"

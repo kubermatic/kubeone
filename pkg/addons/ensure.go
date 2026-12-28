@@ -67,6 +67,7 @@ var embeddedAddons = map[string]string{
 	resources.AddonCSIOpenStackCinder:     "",
 	resources.AddonCSIVMwareCloudDirector: "",
 	resources.AddonCSIVsphere:             "",
+	resources.AddonGatewayAPICRDs:         "",
 	resources.AddonMetricsServer:          "",
 	resources.AddonNodeLocalDNS:           "",
 	resources.AddonNodeLocalDNSCilium:     "",
@@ -98,6 +99,13 @@ func collectAddons(s *state.State) []addonAction {
 			supportFn: func() error {
 				return migrateMetricsServer(s)
 			},
+		})
+	}
+
+	// The Gateway API CRDs are opt-in and have to be applied before Cilium, which looks for them on start.
+	if addonDeclared(s, resources.AddonGatewayAPICRDs) {
+		addonsToDeploy = append(addonsToDeploy, addonAction{
+			name: resources.AddonGatewayAPICRDs,
 		})
 	}
 
@@ -152,12 +160,8 @@ func collectAddons(s *state.State) []addonAction {
 		})
 	}
 
-	autoscalerSearchFn := func(a kubeoneapi.Addon) bool {
-		return a.Name == resources.AddonClusterAutoscaler && !a.Delete
-	}
-
 	// Check if cluster-autoscaler addon is enabled in the configuration
-	if slices.ContainsFunc(s.Cluster.Addons.DeclaredAddonsOnly(), autoscalerSearchFn) {
+	if addonDeclared(s, resources.AddonClusterAutoscaler) {
 		addonsToDeploy = append(addonsToDeploy, addonAction{
 			name: resources.AddonClusterAutoscaler,
 			supportFn: func() error {
@@ -175,6 +179,13 @@ func collectAddons(s *state.State) []addonAction {
 	}
 
 	return addonsToDeploy
+}
+
+// addonDeclared reports whether the addon is declared in the manifest and not marked for deletion.
+func addonDeclared(s *state.State, name string) bool {
+	return slices.ContainsFunc(s.Cluster.Addons.DeclaredAddonsOnly(), func(a kubeoneapi.Addon) bool {
+		return a.Name == name && !a.Delete
+	})
 }
 
 func cleanupAddons(s *state.State) error {

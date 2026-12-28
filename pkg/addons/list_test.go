@@ -101,6 +101,8 @@ func TestResolveAddons(t *testing.T) {
 		resources.AddonCCMHetzner: {Name: resources.AddonCCMHetzner, Status: addonStatusInactive, Source: addonSourceOverridden},
 		// managed embedded addon, enabled by declaring it in the manifest
 		resources.AddonClusterAutoscaler: {Name: resources.AddonClusterAutoscaler, Status: addonStatusInstall, Source: addonSourceEmbedded},
+		// managed embedded addon, applied only if it's declared in the manifest
+		resources.AddonGatewayAPICRDs: {Name: resources.AddonGatewayAPICRDs, Status: addonStatusInactive, Source: addonSourceEmbedded},
 		// embedded addon, not used
 		resources.AddonCCMGCP: {Name: resources.AddonCCMGCP, Status: addonStatusInactive, Source: addonSourceEmbedded},
 		// declared in the manifest, but neither embedded nor in the addons directory
