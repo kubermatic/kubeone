@@ -42,20 +42,21 @@ type resetOpts struct {
 	Force                           bool `longflag:"force" shortflag:"f"`
 }
 
-func (opts *resetOpts) BuildState() (*state.State, error) {
-	s, err := opts.globalOptions.BuildState()
-	if err != nil {
-		return nil, err
-	}
+func (opts *resetOpts) addResetFlags(flags *pflag.FlagSet) {
+	flags.BoolVarP(
+		&opts.AutoApprove,
+		longFlagName(opts, "AutoApprove"),
+		shortFlagName(opts, "AutoApprove"),
+		false,
+		"auto approve reset",
+	)
 
-	s.DestroyWorkers = opts.DestroyWorkers
-	s.DestroyControlPlaneMachines = opts.DestroyControlPlaneMachines
-	s.DestroyControlPlaneLoadBalancer = opts.DestroyControlPlaneLoadBalancer
-	s.RemoveVolumes = opts.RemoveVolumes
-	s.RemoveLBServices = opts.RemoveLBServices
-	s.RemoveBinaries = opts.RemoveBinaries
-
-	return s, nil
+	flags.BoolVar(
+		&opts.RemoveBinaries,
+		longFlagName(opts, "RemoveBinaries"),
+		false,
+		"remove kubernetes binaries after resetting the cluster",
+	)
 }
 
 // resetCmd setups reset command
@@ -84,13 +85,7 @@ func resetCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().BoolVarP(
-		&opts.AutoApprove,
-		longFlagName(opts, "AutoApprove"),
-		shortFlagName(opts, "AutoApprove"),
-		false,
-		"auto approve reset",
-	)
+	opts.addResetFlags(cmd.Flags())
 
 	cmd.Flags().BoolVar(
 		&opts.DestroyWorkers,
@@ -111,13 +106,6 @@ func resetCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 		longFlagName(opts, "DestroyControlPlaneLoadBalancer"),
 		false,
 		"destroy the control plane load balancer on the cloud provider (requires --destroy-control-plane)",
-	)
-
-	cmd.Flags().BoolVar(
-		&opts.RemoveBinaries,
-		longFlagName(opts, "RemoveBinaries"),
-		false,
-		"remove kubernetes binaries after resetting the cluster",
 	)
 
 	cmd.Flags().BoolVar(
@@ -147,13 +135,24 @@ func resetCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 
 // runReset resets all machines provisioned by KubeOne
 func runReset(opts *resetOpts) error {
-	s, err := opts.BuildState()
+	s, err := opts.globalOptions.BuildState()
 	if err != nil {
 		return err
 	}
 
+	return resetCluster(s, opts, confirmation.Approved)
+}
+
+func resetCluster(s *state.State, opts *resetOpts, approve func(bool) (bool, error)) error {
+	s.DestroyWorkers = opts.DestroyWorkers
+	s.DestroyControlPlaneMachines = opts.DestroyControlPlaneMachines
+	s.DestroyControlPlaneLoadBalancer = opts.DestroyControlPlaneLoadBalancer
+	s.RemoveVolumes = opts.RemoveVolumes
+	s.RemoveLBServices = opts.RemoveLBServices
+	s.RemoveBinaries = opts.RemoveBinaries
+
 	// TODO: replace with cleanup
-	if err = tasks.WithFindControlPlane(nil).Run(s); err != nil {
+	if err := tasks.WithFindControlPlane(nil).Run(s); err != nil {
 		return err
 	}
 
@@ -200,7 +199,7 @@ func runReset(opts *resetOpts) error {
 
 		// Gather information about machine-controller managed nodes
 		machines := clusterv1alpha1.MachineList{}
-		if err = s.DynamicClient.List(s.Context, &machines); err != nil {
+		if err := s.DynamicClient.List(s.Context, &machines); err != nil {
 			s.Logger.Errorln("Failed to list machine-controller managed Machines.")
 			s.Logger.Warnln("Worker nodes might not be deleted. If there are worker nodes in the cluster, you might have to delete them manually.")
 		}
@@ -235,7 +234,7 @@ func runReset(opts *resetOpts) error {
 
 	fmt.Printf("\nAfter the command is complete, there's NO way to recover the cluster or its data!\n")
 
-	approved, err := confirmation.Approved(opts.AutoApprove)
+	approved, err := approve(opts.AutoApprove)
 	if err != nil {
 		return err
 	}

@@ -29,6 +29,7 @@ import (
 	"k8c.io/kubeone/pkg/apis/kubeone/config"
 	kubeonev1beta2 "k8c.io/kubeone/pkg/apis/kubeone/v1beta2"
 	kubeonevalidation "k8c.io/kubeone/pkg/apis/kubeone/validation"
+	"k8c.io/kubeone/pkg/confirmation"
 	"k8c.io/kubeone/pkg/executor"
 	"k8c.io/kubeone/pkg/fail"
 	"k8c.io/kubeone/pkg/state"
@@ -40,6 +41,7 @@ import (
 
 type localOpts struct {
 	globalOptions
+	requireManifest   bool
 	AutoApprove       bool   `longflag:"auto-approve" shortflag:"y"`
 	BackupFile        string `longflag:"backup" shortflag:"b"`
 	NoInit            bool   `longflag:"no-init"`
@@ -52,25 +54,19 @@ type localOpts struct {
 func (opts *localOpts) BuildState() (*state.State, error) {
 	logger := newLogger(opts.Verbose, opts.LogFormat)
 
-	var (
-		cluster      *kubeoneapi.KubeOneCluster
-		haveManifest bool
-		err          error
-	)
-
-	_, err = os.Stat(opts.ManifestFile)
-	if err == nil {
-		haveManifest = true
-	}
-
-	if haveManifest {
+	var cluster *kubeoneapi.KubeOneCluster
+	_, err := os.Lstat(opts.ManifestFile)
+	if os.IsNotExist(err) && !opts.requireManifest {
+		cluster, err = generateLocalCluster(opts.KubernetesVersion, opts.APIEndpoint)
+	} else {
 		cluster, err = loadClusterConfig(opts.ManifestFile, "", "", logger)
 		if err != nil {
 			return nil, err
 		}
-		convertToLocalCluster(cluster)
-	} else {
-		cluster = generateLocalCluster(opts.KubernetesVersion, opts.APIEndpoint)
+		err = convertToLocalCluster(cluster)
+	}
+	if err != nil {
+		return nil, err
 	}
 	rootContext := context.Background()
 
@@ -188,6 +184,44 @@ func localCmd(rootFlags *pflag.FlagSet) *cobra.Command {
 		"force start upgrade process",
 	)
 
+	cmd.AddCommand(localResetCmd(rootFlags, func(s *state.State, opts *resetOpts) error {
+		return resetCluster(s, opts, confirmation.Approved)
+	}))
+
+	return cmd
+}
+
+func localResetCmd(rootFlags *pflag.FlagSet, reset func(*state.State, *resetOpts) error) *cobra.Command {
+	opts := &resetOpts{}
+	cmd := &cobra.Command{
+		Use:     "reset",
+		Short:   "Reset the local single-node Kubernetes cluster",
+		Example: `kubeone local reset -m mycluster.yaml`,
+		Args:    cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			gopts, err := persistentGlobalOptions(rootFlags)
+			if err != nil {
+				return err
+			}
+
+			local := &localOpts{
+				globalOptions:     *gopts,
+				requireManifest:   rootFlags.Changed(longFlagName(gopts, "ManifestFile")),
+				KubernetesVersion: defaultKubeVersion,
+			}
+			s, err := local.BuildState()
+			if err != nil {
+				return err
+			}
+
+			// Every host would run the reset script on this machine.
+			s.Cluster.StaticWorkers.Hosts = nil
+
+			return reset(s, opts)
+		},
+	}
+	opts.addResetFlags(cmd.Flags())
+
 	return cmd
 }
 
@@ -209,10 +243,10 @@ func runLocal(opts *localOpts) error {
 	return runApply(st, aopts)
 }
 
-func generateLocalCluster(kubeVersion, apiEndpoint string) *kubeoneapi.KubeOneCluster {
+func generateLocalCluster(kubeVersion, apiEndpoint string) (*kubeoneapi.KubeOneCluster, error) {
 	ownIP, err := k8net.ChooseHostInterface()
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 
 	cls := &kubeonev1beta2.KubeOneCluster{
@@ -251,20 +285,21 @@ func generateLocalCluster(kubeVersion, apiEndpoint string) *kubeoneapi.KubeOneCl
 
 	internalCluster, err := config.DefaultedV1Beta2KubeOneCluster(cls, nil)
 	if err != nil {
-		// this should never happen
-		panic(err)
+		return nil, err
 	}
 
 	if err = kubeonevalidation.ValidateKubeOneCluster(*internalCluster).ToAggregate(); err != nil {
-		// this should never happen
-		panic(err)
+		return nil, err
 	}
 
-	return internalCluster
+	return internalCluster, nil
 }
 
-func convertToLocalCluster(in *kubeoneapi.KubeOneCluster) {
-	genCluster := generateLocalCluster(in.Versions.Kubernetes, in.APIVersion)
+func convertToLocalCluster(in *kubeoneapi.KubeOneCluster) error {
+	genCluster, err := generateLocalCluster(in.Versions.Kubernetes, in.APIVersion)
+	if err != nil {
+		return err
+	}
 
 	in.Name = genCluster.Name
 	in.ControlPlane = genCluster.ControlPlane
@@ -272,4 +307,6 @@ func convertToLocalCluster(in *kubeoneapi.KubeOneCluster) {
 	in.MachineController = genCluster.MachineController
 	in.OperatingSystemManager = genCluster.OperatingSystemManager
 	in.Versions = genCluster.Versions
+
+	return nil
 }
