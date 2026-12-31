@@ -24,6 +24,7 @@ import (
 	"github.com/pkg/errors"
 
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
+	"k8c.io/kubeone/pkg/configupload"
 	"k8c.io/kubeone/pkg/executor"
 	"k8c.io/kubeone/pkg/executor/executorfs"
 	"k8c.io/kubeone/pkg/fail"
@@ -184,6 +185,79 @@ func pushEncryptionConfigurationOnNode(s *state.State, _ *kubeoneapi.HostConfig,
 	_, _, err = s.Runner.RunRaw(cmd)
 
 	return fail.SSH(err, "saving encryption providers config")
+}
+
+// joiningControlPlaneHosts returns the control plane hosts that are not initialized yet. Node objects are not considered,
+// because a recreated host can still have the Node object of its predecessor.
+func joiningControlPlaneHosts(s *state.State) []kubeoneapi.HostConfig {
+	var joining []kubeoneapi.HostConfig
+
+	for _, node := range s.Cluster.ControlPlane.Hosts {
+		if host := s.LiveCluster.Host(node.ID); host == nil || !host.Initialized() {
+			joining = append(joining, node)
+		}
+	}
+
+	return joining
+}
+
+// validateEncryptionConfigurationForJoiningNodes ensures that the kube-apiserver flag on the joining control plane
+// nodes, which is based on the manifest, is going to point to the file used by the live cluster.
+func validateEncryptionConfigurationForJoiningNodes(s *state.State) error {
+	if len(joiningControlPlaneHosts(s)) == 0 {
+		return nil
+	}
+
+	customConfigured := s.Cluster.Features.EncryptionProviders.CustomEncryptionConfiguration != ""
+	if customConfigured != s.LiveCluster.EncryptionConfiguration.Custom {
+		return fail.ConfigValidation(errors.New("switching between the generated and the custom encryption providers configuration is not supported while control plane nodes are joining the cluster"))
+	}
+
+	return nil
+}
+
+// uploadEncryptionConfigurationToJoiningNodes uploads the generated configuration used by the live cluster to the
+// joining control plane nodes. kube-apiserver doesn't start without it, and needs the existing keys to read the secrets.
+func uploadEncryptionConfigurationToJoiningNodes(s *state.State) error {
+	joining := joiningControlPlaneHosts(s)
+
+	// custom configuration is uploaded along with the other configuration files
+	if len(joining) == 0 || s.LiveCluster.EncryptionConfiguration.Custom {
+		return nil
+	}
+
+	if s.LiveCluster.EncryptionConfiguration.Config == nil {
+		return fail.RuntimeError{
+			Op:  "validating live cluster encryption providers configuration",
+			Err: errors.New("failed to read"),
+		}
+	}
+
+	config, err := templates.KubernetesToYAML([]runtime.Object{s.LiveCluster.EncryptionConfiguration.Config})
+	if err != nil {
+		return err
+	}
+
+	fileName := s.GetEncryptionProviderConfigName()
+	cfg := configupload.NewConfiguration()
+	cfg.AddFile(path.Join("cfg", fileName), config)
+
+	return s.RunTaskOnNodes(joining, func(s *state.State, _ *kubeoneapi.HostConfig, conn executor.Interface) error {
+		s.Logger.Infoln("Uploading existing EncryptionProviders configuration file...")
+
+		if err := cfg.UploadTo(conn, s.WorkDir); err != nil {
+			return err
+		}
+
+		cmd, err := scripts.SaveEncryptionProvidersConfig(s.WorkDir, fileName)
+		if err != nil {
+			return err
+		}
+
+		_, _, err = s.Runner.RunRaw(cmd)
+
+		return fail.SSH(err, "saving encryption providers config")
+	}, state.RunParallel, nil)
 }
 
 func rewriteClusterSecrets(s *state.State) error {
