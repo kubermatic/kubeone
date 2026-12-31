@@ -136,6 +136,17 @@ func WithFullInstall(t Tasks) Tasks {
 		append(KubernetesConfigFiles()...).
 		append(Tasks{
 			{
+				Fn:        validateEncryptionConfigurationForJoiningNodes,
+				Operation: "validating encryption providers configuration for joining control plane nodes",
+				Predicate: func(s *state.State) bool { return s.EncryptionEnabled() },
+				Retries:   1,
+			},
+			{
+				Fn:        uploadEncryptionConfigurationToJoiningNodes,
+				Operation: "uploading encryption providers configuration to joining control plane nodes",
+				Predicate: func(s *state.State) bool { return s.EncryptionEnabled() },
+			},
+			{
 				Fn:        kubeadmPreflightChecks,
 				Operation: "kubeadm preflight checks",
 			},
