@@ -1248,6 +1248,15 @@ type CoreDNS struct {
 	// ImageRepository has the highest priority, meaning that it'll override
 	// overwriteRegistry if specified.
 	ImageRepository string `json:"imageRepository,omitempty"`
+
+	// Affinity replaces the default pod anti-affinity rules for CoreDNS pods.
+	Affinity *corev1.Affinity `json:"affinity,omitempty"`
+	// TopologySpreadConstraints control how CoreDNS pods are spread across topology domains.
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
+	// Tolerations replace the tolerations on CoreDNS pods.
+	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
+	// NodeSelector specifies the node labels required to schedule CoreDNS pods.
+	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 }
 
 // AlwaysPullImages enables the AlwaysPullImages admission plugin, which forces
