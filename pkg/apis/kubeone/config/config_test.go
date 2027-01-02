@@ -25,6 +25,7 @@ import (
 	"github.com/MakeNowJust/heredoc/v2"
 
 	kubeoneapi "k8c.io/kubeone/pkg/apis/kubeone"
+	kubeonescheme "k8c.io/kubeone/pkg/apis/kubeone/scheme"
 	kubeonev1beta2 "k8c.io/kubeone/pkg/apis/kubeone/v1beta2"
 	kubeonev1beta3 "k8c.io/kubeone/pkg/apis/kubeone/v1beta3"
 
@@ -584,6 +585,46 @@ controlPlane:
 				if !reflect.DeepEqual(hosts[idx].Taints, wantTaints[idx]) {
 					t.Errorf("host %d taints = %v, want %v", idx, hosts[idx].Taints, wantTaints[idx])
 				}
+			}
+		})
+	}
+}
+
+func TestCoreDNSSchedulingConversion(t *testing.T) {
+	for _, version := range []string{"v1beta2", "v1beta3"} {
+		t.Run(version, func(t *testing.T) {
+			manifest := `apiVersion: kubeone.k8c.io/` + version + `
+kind: KubeOneCluster
+features:
+  coreDNS:
+    affinity:
+      nodeAffinity: {}
+    topologySpreadConstraints:
+    - maxSkew: 2
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+    tolerations:
+    - key: dns
+      operator: Exists
+    nodeSelector:
+      role: dns
+`
+			obj, _, err := kubeonescheme.Codecs.UniversalDeserializer().Decode([]byte(manifest), nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cluster kubeoneapi.KubeOneCluster
+			if err := kubeonescheme.Scheme.Convert(obj, &cluster, nil); err != nil {
+				t.Fatal(err)
+			}
+			want := &kubeoneapi.CoreDNS{
+				Affinity:                  &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{}},
+				TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{MaxSkew: 2, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule}},
+				Tolerations:               []corev1.Toleration{{Key: "dns", Operator: corev1.TolerationOpExists}},
+				NodeSelector:              map[string]string{"role": "dns"},
+			}
+			if !reflect.DeepEqual(cluster.Features.CoreDNS, want) {
+				t.Errorf("CoreDNS = %+v, want %+v", cluster.Features.CoreDNS, want)
 			}
 		})
 	}

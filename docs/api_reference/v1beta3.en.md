@@ -1,6 +1,6 @@
 +++
 title = "v1beta3 API Reference"
-date = 2026-12-17T15:51:45+02:00
+date = 2027-01-02T03:43:51-08:00
 weight = 11
 +++
 ## v1beta3
@@ -441,6 +441,10 @@ ControlPlaneConfig defines control plane nodes
 | replicas |  | *int32 | false |
 | deployPodDisruptionBudget |  | *bool | false |
 | imageRepository | ImageRepository allows users to specify the image registry to be used for CoreDNS. Kubeadm automatically appends `/coredns` at the end, so it's not necessary to specify it. By default it's empty, which means it'll be defaulted based on kubeadm defaults and if overwriteRegistry feature is used. ImageRepository has the highest priority, meaning that it'll override overwriteRegistry if specified. | string | false |
+| affinity | Affinity replaces the default pod anti-affinity rules for CoreDNS pods. | *[corev1.Affinity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#affinity-v1-core) | false |
+| topologySpreadConstraints | TopologySpreadConstraints control how CoreDNS pods are spread across topology domains. | [][corev1.TopologySpreadConstraint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#topologyspreadconstraint-v1-core) | false |
+| tolerations | Tolerations replace the tolerations on CoreDNS pods. | [][corev1.Toleration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#toleration-v1-core) | false |
+| nodeSelector | NodeSelector specifies the node labels required to schedule CoreDNS pods. | map[string]string | false |
 
 [Back to Group](#v1beta3)
 

@@ -45,15 +45,18 @@ var (
 	// API reference. The links are built in main() for the version passed via
 	// -kubernetes-api-version.
 	kubernetesAPIAnchors = map[string]string{
-		"corev1.Taint":             "taint-v1-core",
-		"metav1.LabelSelector":     "labelselector-v1-meta",
-		"metav1.ListMeta":          "listmeta-v1-meta",
-		"metav1.ObjectMeta":        "objectmeta-v1-meta",
-		"v1.EmptyDirVolumeSource":  "emptydirvolumesource-v1-core",
-		"v1.LocalObjectReference":  "localobjectreference-v1-core",
-		"v1.PersistentVolumeClaim": "persistentvolumeclaim-v1-core",
-		"v1.ResourceRequirements":  "resourcerequirements-v1-core",
-		"v1.SecretKeySelector":     "secretkeyselector-v1-core",
+		"corev1.Affinity":                 "affinity-v1-core",
+		"corev1.TopologySpreadConstraint": "topologyspreadconstraint-v1-core",
+		"corev1.Toleration":               "toleration-v1-core",
+		"corev1.Taint":                    "taint-v1-core",
+		"metav1.LabelSelector":            "labelselector-v1-meta",
+		"metav1.ListMeta":                 "listmeta-v1-meta",
+		"metav1.ObjectMeta":               "objectmeta-v1-meta",
+		"v1.EmptyDirVolumeSource":         "emptydirvolumesource-v1-core",
+		"v1.LocalObjectReference":         "localobjectreference-v1-core",
+		"v1.PersistentVolumeClaim":        "persistentvolumeclaim-v1-core",
+		"v1.ResourceRequirements":         "resourcerequirements-v1-core",
+		"v1.SecretKeySelector":            "secretkeyselector-v1-core",
 	}
 
 	selfLinks = map[string]string{}

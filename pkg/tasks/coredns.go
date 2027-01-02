@@ -48,38 +48,53 @@ func patchCoreDNS(s *state.State) error {
 		return fail.KubeClient(err, "getting %T %s", dep, key)
 	}
 
-	toleration := corev1.Toleration{
-		Key:    "node.cloudprovider.kubernetes.io/uninitialized",
-		Value:  "true",
-		Effect: corev1.TaintEffectNoSchedule,
+	config := s.Cluster.Features.CoreDNS
+	podSpec := &dep.Spec.Template.Spec
+	if config.Tolerations != nil {
+		podSpec.Tolerations = config.Tolerations
+	} else {
+		toleration := corev1.Toleration{
+			Key:    "node.cloudprovider.kubernetes.io/uninitialized",
+			Value:  "true",
+			Effect: corev1.TaintEffectNoSchedule,
+		}
+
+		// older KubeOne releases accidentally put multiple identical tolerations
+		// on the Deployment; clean them all up
+		podSpec.Tolerations = slices.DeleteFunc(podSpec.Tolerations, func(t corev1.Toleration) bool {
+			return t.Key == toleration.Key
+		})
+
+		podSpec.Tolerations = append(podSpec.Tolerations, toleration)
+	}
+	if config.Replicas != nil {
+		dep.Spec.Replicas = config.Replicas
 	}
 
-	// older KubeOne releases accidentally put multiple identical tolerations
-	// on the Deployment; clean them all up
-	dep.Spec.Template.Spec.Tolerations = slices.DeleteFunc(dep.Spec.Template.Spec.Tolerations, func(t corev1.Toleration) bool {
-		return t.Key == toleration.Key
-	})
-
-	dep.Spec.Template.Spec.Tolerations = append(dep.Spec.Template.Spec.Tolerations, toleration)
-
-	if s.Cluster.Features.CoreDNS.Replicas != nil {
-		dep.Spec.Replicas = s.Cluster.Features.CoreDNS.Replicas
-	}
-
-	dep.Spec.Template.Spec.Affinity = &corev1.Affinity{
-		PodAntiAffinity: &corev1.PodAntiAffinity{
-			PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
-				{
-					Weight: 10,
-					PodAffinityTerm: corev1.PodAffinityTerm{
-						LabelSelector: &metav1.LabelSelector{
-							MatchLabels: map[string]string{"k8s-app": "kube-dns"},
+	if config.Affinity != nil {
+		podSpec.Affinity = config.Affinity
+	} else {
+		podSpec.Affinity = &corev1.Affinity{
+			PodAntiAffinity: &corev1.PodAntiAffinity{
+				PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
+					{
+						Weight: 10,
+						PodAffinityTerm: corev1.PodAffinityTerm{
+							LabelSelector: &metav1.LabelSelector{
+								MatchLabels: map[string]string{"k8s-app": "kube-dns"},
+							},
+							TopologyKey: corev1.LabelHostname,
 						},
-						TopologyKey: corev1.LabelHostname,
 					},
 				},
 			},
-		},
+		}
+	}
+	if config.TopologySpreadConstraints != nil {
+		podSpec.TopologySpreadConstraints = config.TopologySpreadConstraints
+	}
+	if config.NodeSelector != nil {
+		podSpec.NodeSelector = config.NodeSelector
 	}
 
 	err = s.DynamicClient.Update(ctx, &dep)
